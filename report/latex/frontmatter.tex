@@ -1,0 +1,115 @@
+% ============================================================================
+% frontmatter.tex - Trang bia, Nhan xet (1 trang), Loi cam on, Muc luc
+% ============================================================================
+
+\newgeometry{left=2.2cm, right=2.2cm, top=2.0cm, bottom=2.0cm}
+\begin{titlepage}
+  \thispagestyle{empty}
+
+  % Khung vien kep sach se: vien ngoai day, vien trong mong (bo hoa van goc)
+  \begin{tikzpicture}[remember picture, overlay]
+    \draw[line width=1.8pt]
+      ($(current page.north west) + (1.5cm, -1.5cm)$)
+      rectangle
+      ($(current page.south east) + (-1.5cm, 1.5cm)$);
+    \draw[line width=0.6pt]
+      ($(current page.north west) + (1.68cm, -1.68cm)$)
+      rectangle
+      ($(current page.south east) + (-1.68cm, 1.68cm)$);
+  \end{tikzpicture}
+
+  \begin{center}
+    \vspace*{0.4cm}
+    {\fontsize{16pt}{20pt}\selectfont \textbf{HỌC VIỆN KỸ THUẬT MẬT MÃ}}\\[6pt]
+    {\fontsize{14pt}{18pt}\selectfont \textbf{KHOA ĐIỆN TỬ VI MẠCH}}\\[16pt]
+
+    % Logo Hoc vien Ky thuat Mat ma
+    \IfFileExists{images/logo_kma.jpg}{%
+      \includegraphics[width=5.0cm]{images/logo_kma.jpg}%
+    }{%
+      \begin{tcolorbox}[width=5.0cm, colback=white, colframe=black, boxrule=0.8pt, halign=center]
+        \small\textbf{[LOGO KMA]}
+      \end{tcolorbox}%
+    }
+
+    \vspace{0.9cm}
+    \rule{0.92\textwidth}{1.5pt}\\[14pt]
+    {\fontsize{21pt}{26pt}\selectfont \textbf{BÁO CÁO MÔN HỌC}}\\[8pt]
+    {\fontsize{17pt}{22pt}\selectfont \textbf{HỌC PHẦN: THỰC TẬP CƠ SỞ 2}}\\[14pt]
+    {\fontsize{15pt}{21pt}\selectfont \textbf{ĐỀ TÀI: UART ĐỌC DHT11, STREAM LÊN PC VẼ ĐỒ THỊ}}\\[12pt]
+    \rule{0.92\textwidth}{1.5pt}
+
+    \vspace{1.2cm}
+    \begin{tabular}{L{5.5cm} L{7.5cm}}
+      \textbf{Giảng viên hướng dẫn:} & ThS. Nguyễn Thanh Ngọc \\[6pt]
+      \textbf{Sinh viên thực hiện:}  & Phạm Quang Anh \\[6pt]
+      \textbf{Lớp:}                  & L02 \\[6pt]
+      \textbf{Mã sinh viên:}         & DT070202 \\
+    \end{tabular}
+
+    \vfill
+    {\fontsize{13pt}{17pt}\selectfont Hà Nội, tháng 12 năm 2026}
+    \vspace*{0.4cm}
+  \end{center}
+\end{titlepage}
+\restoregeometry
+
+% --- Danh so trang La Ma thuong (i, ii, iii...) ---
+\clearpage
+\pagenumbering{roman}
+\setcounter{page}{1}
+\pagestyle{plain}
+
+% --- NHAN XET CUA GIANG VIEN (1 trang) ---
+\chapter*{NHẬN XÉT CỦA GIẢNG VIÊN}
+\addcontentsline{toc}{chapter}{Nhận xét của giảng viên}
+
+\foreach \n in {1,...,15}{%
+  \noindent\makebox[\textwidth]{\dotfill}\\[0.44cm]%
+}
+\noindent\makebox[\textwidth]{\dotfill}
+
+\vspace{0.6cm}
+\begin{flushright}
+  \begin{minipage}{7.8cm}
+    \centering
+    Hà Nội, ngày \dots\dots\ tháng \dots\dots\ năm 2026\\[4pt]
+    \textbf{Giảng viên hướng dẫn}\\[1.6cm]
+    \textbf{ThS. Nguyễn Thanh Ngọc}
+  \end{minipage}
+\end{flushright}
+
+% --- LOI CAM ON ---
+\clearpage
+\chapter*{LỜI CẢM ƠN}
+\addcontentsline{toc}{chapter}{Lời cảm ơn}
+
+Trước tiên, em xin bày tỏ lòng biết ơn sâu sắc tới cô ThS. Nguyễn Thanh Ngọc -- giảng viên hướng dẫn học phần Thực tập cơ sở 2 -- người đã tận tình định hướng, góp ý và hỗ trợ em trong suốt quá trình nghiên cứu, thiết kế và hoàn thiện đề tài: ``UART đọc DHT11, stream lên PC vẽ đồ thị''.
+
+Trong quá trình triển khai từ giai đoạn tìm hiểu giao thức cảm biến, xây dựng các khối phần cứng mô tả bằng Verilog HDL trên phần mềm Xilinx Vivado 2022.2, mô phỏng kiểm chứng, nạp mạch thực tế lên bo mạch Digilent Arty A7-35T cho tới viết chương trình thu nhận và vẽ đồ thị thời gian thực trên máy tính, những góp ý kỹ thuật của cô đã giúp em rèn luyện tư duy thiết kế mạch số có hệ thống và biết cách đánh giá khách quan kết quả đo thực tế.
+
+Em xin gửi lời cảm ơn chân thành tới các thầy cô trong Khoa Điện tử Vi mạch và Bộ môn Điện tử Máy tính -- Học viện Kỹ thuật Mật mã -- đã giảng dạy kiến thức nền tảng và tạo điều kiện trang thiết bị phòng thực hành để em hoàn thành đề tài. Em cũng xin cảm ơn các bạn lớp L02 đã hỗ trợ trao đổi trong quá trình kiểm thử. Do thời gian có hạn, báo cáo không tránh khỏi thiếu sót, em rất mong nhận được ý kiến đóng góp của cô và các thầy cô.
+
+\vspace{0.9cm}
+\begin{flushright}
+  \begin{minipage}{7.2cm}
+    \centering
+    Hà Nội, tháng 12 năm 2026\\
+    Sinh viên thực hiện\\[1.5cm]
+    \textbf{Phạm Quang Anh}
+  \end{minipage}
+\end{flushright}
+
+% --- MUC LUC, DANH SACH BANG BIEU, DANH SACH HINH VE ---
+\clearpage
+\tableofcontents
+
+\clearpage
+\addcontentsline{toc}{chapter}{Danh sách bảng biểu}
+\listoftables
+
+\clearpage
+\addcontentsline{toc}{chapter}{Danh sách hình vẽ}
+\listoffigures
+
+\pagestyle{fancy}

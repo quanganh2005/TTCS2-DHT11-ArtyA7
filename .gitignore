@@ -1,0 +1,32 @@
+# Vivado generated files
+*.jou
+*.log
+*.str
+*.bit
+*.bin
+*.xpr
+*.runs/
+*.cache/
+*.gen/
+*.hw/
+*.sim/
+*.ip_user_files/
+.Xil/
+
+# Python & captured CSV data
+__pycache__/
+*.pyc
+demo_*.csv
+data_*.csv
+
+# LaTeX build artifacts & Overleaf zip
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.toc
+*.zip

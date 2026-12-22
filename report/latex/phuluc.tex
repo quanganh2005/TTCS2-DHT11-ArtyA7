@@ -1,0 +1,86 @@
+% ============================================================================
+% phuluc.tex - Tai lieu tham khao va Phu luc A (GitHub & Video Demo)
+% ============================================================================
+
+\clearpage
+\addcontentsline{toc}{chapter}{Tài liệu tham khảo}
+\begin{thebibliography}{9}
+
+\bibitem{arty_a7_rm}
+Digilent Inc., Arty A7 Reference Manual, 2024. Truy cập tại: \url{https://digilent.com/reference/programmable-logic/arty-a7/reference-manual}
+
+\bibitem{vivado_ug910}
+AMD / Xilinx, Vivado Design Suite User Guide: Getting Started (UG910, v2022.2), 2022. Truy cập tại: \url{https://www.amd.com/en/support/docs-and-pubs/html-pages/ug910-vivado-getting-started.html}
+
+\bibitem{artix7_ds181}
+AMD / Xilinx, Artix-7 FPGAs Data Sheet: DC and AC Switching Characteristics (DS181), 2022. Truy cập tại: \url{https://docs.amd.com/v/u/en-US/ds181_Artix_7_Data_Sheet}
+
+\bibitem{dht11_ds}
+Aosong Electronics Co., Ltd., DHT11 Humidity \& Temperature Sensor Datasheet, 2010. Tài liệu thông số kỹ thuật linh kiện trên Mouser Electronics: \url{https://www.mouser.com/}
+
+\bibitem{pong_chu}
+Pong P. Chu, FPGA Prototyping by Verilog Examples: Xilinx Spartan-3 Version, John Wiley \& Sons, 2008 (ISBN: 978-0-470-18532-2). Thông tin xuất bản tại: \url{https://www.wiley.com/}
+
+\bibitem{kma_ttcs2}
+Khoa Điện tử Vi mạch, Học viện Kỹ thuật Mật mã, Tài liệu hướng dẫn thực hành học phần Thực tập cơ sở 2 (lưu hành nội bộ), 2026.
+
+\bibitem{pyserial_doc}
+Chris Liechti, pySerial Documentation, 2024. Truy cập tại: \url{https://pyserial.readthedocs.io/}
+
+\bibitem{matplotlib_doc}
+John D. Hunter and Matplotlib Development Team, Matplotlib: Visualization with Python, 2024. Truy cập tại: \url{https://matplotlib.org/}
+
+\end{thebibliography}
+
+% --- PHU LUC A ---
+\clearpage
+\chapter*{PHỤ LỤC A: MÃ NGUỒN GITHUB VÀ VIDEO DEMO}
+\addcontentsline{toc}{chapter}{PHỤ LỤC A: MÃ NGUỒN GITHUB VÀ VIDEO DEMO}
+
+\noindent Toàn bộ mã nguồn Verilog HDL, tệp ràng buộc chân, các tệp mô phỏng testbench, chương trình giám sát Python và video minh họa hoạt động thực tế của đề tài được lưu trữ tại:
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{|L{4.8cm}|L{10.2cm}|}
+    \hline
+    \textbf{Mã nguồn GitHub} & \texttt{[Dán đường dẫn kho lưu trữ GitHub tại đây]} \\
+    \hline
+    \textbf{Video Demo (Google Drive)} & \texttt{[Dán đường dẫn video Google Drive tại đây]} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\noindent Cấu trúc thư mục mã nguồn chính được tổ chức như Bảng~\ref{tab:github_ttcs2}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Cấu trúc mã nguồn dự án UART đọc DHT11 trên bo mạch Arty A7-35T}
+  \label{tab:github_ttcs2}
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{|L{5.0cm}|L{10.0cm}|}
+    \hline
+    \textbf{Thành phần / Tệp} & \textbf{Mô tả chức năng} \\
+    \hline
+    \texttt{rtl/top.v} & Module điều khiển trung tâm: lịch đọc 2 s / 4 s / 10 s, đánh số mẫu \texttt{seq}, xử lý lệnh UART và điều khiển LED. \\
+    \hline
+    \texttt{rtl/dht11\_reader.v} & Máy trạng thái 8 trạng thái giao tiếp một dây DHT11, tạo tick $1\ \mu\text{s}$, đọc 40 bit và kiểm tra checksum. \\
+    \hline
+    \texttt{rtl/bin2bcd.v} & Khối chuyển đổi số nhị phân 16-bit sang BCD 5 chữ số theo thuật toán Double Dabble. \\
+    \hline
+    \texttt{rtl/frame\_tx.v} & Đóng gói khung dữ liệu 17 ký tự ASCII (\texttt{SSSSS,TTT,HHH,E\textbackslash r\textbackslash n}) gửi sang bộ phát UART. \\
+    \hline
+    \texttt{rtl/uart\_tx.v}, \texttt{rtl/uart\_rx.v} & Các module truyền/nhận UART 8N1 tốc độ 115200 bps ở xung nhịp hệ thống 100 MHz. \\
+    \hline
+    \texttt{constraints/arty.xdc} & Tệp ràng buộc chân vật lý trên bo mạch Digilent Arty A7-35T (E3, D9, A8..T10, G13, D10, A9). \\
+    \hline
+    \texttt{sim/tb\_*.v} & Các tệp testbench kiểm thử đơn vị và tích hợp toàn hệ thống trên Vivado Simulator. \\
+    \hline
+    \texttt{pc/dashboard.py} & Chương trình Python giám sát thời gian thực qua cổng COM, vẽ đồ thị, lưu tệp CSV và gửi lệnh điều khiển. \\
+    \hline
+    \texttt{report/} & Thư mục lưu báo cáo PDF và mã nguồn LaTeX hoàn chỉnh của đề tài. \\
+    \hline
+  \end{tabular}
+\end{table}

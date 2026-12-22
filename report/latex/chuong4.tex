@@ -1,0 +1,74 @@
+% ============================================================================
+% chuong4.tex - Chuong 4: Mo phong va kiem thu
+% ============================================================================
+
+\chapter{MÔ PHỎNG VÀ KIỂM THỬ}
+
+\section{Chiến lược kiểm thử và danh sách testbench}
+
+Trước khi nạp lên bo mạch thật, các module được kiểm chứng ở mức hành vi trên Vivado Simulator (\texttt{xsim}). Để tránh phải mô phỏng hàng trăm triệu chu kỳ xung nhịp của khoảng chờ 2 giây thực tế, các testbench sử dụng cơ chế ghi đè tham số \texttt{SEC\_CLKS} và \texttt{T\_START} nhưng vẫn giữ nguyên định thời từng bit cảm biến ($\mu\text{s}$) và tốc độ baud UART ($8\,680\text{ ns/bit}$). Danh sách các tệp testbench trong dự án được tóm tắt tại Bảng~\ref{tab:ds_testbench}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Danh sách các tệp testbench kiểm thử trong dự án Vivado}
+  \label{tab:ds_testbench}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{|L{3.6cm}|L{3.0cm}|L{8.4cm}|}
+    \hline
+    \textbf{Tệp testbench} & \textbf{Khối kiểm thử} & \textbf{Kịch bản kiểm chứng} \\
+    \hline
+    \texttt{tb\_uart\_tx.v} & \texttt{uart\_tx} & Kiểm tra phát 1 byte ký tự \texttt{'H'} (\texttt{0x48}) chuẩn 115200 8N1 ($\approx 86{,}8\ \mu\text{s}$). \\
+    \hline
+    \texttt{tb\_bin2bcd.v} & \texttt{bin2bcd} & Tự kiểm tra 12 giá trị biên từ 0 đến 65 535 so với kết quả BCD kỳ vọng. \\
+    \hline
+    \texttt{tb\_dht11\_ctrl.v} & \texttt{dht11\_ctrl} & Kiểm tra đọc 2 khung hợp lệ ($28\ ^\circ\text{C}$ / $60\%$ và $30\ ^\circ\text{C}$ / $65\%$) ở bản đầu; cùng FSM với \texttt{dht11\_reader}, dùng cho Hình~\ref{fig:sim_dht11_ctrl}. \\
+    \hline
+    \texttt{tb\_dht11\_reader.v} & \texttt{dht11\_reader} & Tự kiểm tra 4 ca: đọc tốt, timeout, sai checksum (giữ giá trị cũ), đọc lại tốt. \\
+    \hline
+    \texttt{tb\_top.v} & \texttt{top} & Mô phỏng toàn hệ thống (\texttt{SEC\_CLKS=500\_000}, \texttt{T\_START=200}): đủ 3 mã lỗi, giải mã UART TX và gửi lệnh \texttt{S, R, 3} qua UART RX. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Kết quả mô phỏng module phát UART và bộ chuyển đổi BCD}
+
+Với \texttt{uart\_tx}, testbench \texttt{tb\_uart\_tx.v} phát byte \texttt{0x48} (ký tự \texttt{'H'}). Hình~\ref{fig:wave_uart_tx} cho thấy \texttt{tx} xuống 0 ở bit Start, truyền lần lượt các bit \texttt{0, 0, 0, 1, 0, 0, 1, 0} (bit thấp trước) rồi lên 1 ở bit Stop; mỗi bit rộng khoảng $8{,}68\ \mu\text{s}$ và tín hiệu \texttt{busy} giữ mức 1 trong khoảng $87\ \mu\text{s}$, tương ứng $10\text{ bit} \times 868$ chu kỳ xung nhịp.
+
+\insertimg{hinh4_1_wave_uart_tx.png}{0.96}{Dạng sóng mô phỏng uart\_tx khi phát ký tự 'H' (0x48) ở 115200 baud}{fig:wave_uart_tx}
+
+Với \texttt{bin2bcd}, testbench \texttt{tb\_bin2bcd.v} đưa lần lượt 12 giá trị (0, 5, 9, 10, 28, 60, 99, 100, 255, 1234, 42 và 65 535) vào bộ chuyển đổi, so kết quả BCD với giá trị kỳ vọng và in PASS hoặc FAIL ra Tcl Console. Hình~\ref{fig:wave_bin2bcd} ghi nhận 12 lần chuyển đổi liên tiếp: mỗi lần \texttt{busy} lên mức 1 trong 16 chu kỳ rồi \texttt{done} phát một xung; giá trị cuối \texttt{bin = ffff} (65 535) cho \texttt{bcd = 65535}. Tcl Console in PASS cho từng giá trị và kết thúc bằng dòng \texttt{=== TAT CA TEST PASS ===}, nghĩa là cả 12 giá trị đều đúng.
+
+\begin{figure}[H]
+  \centering
+  \IfFileExists{images/hinh4_2a_wave_bin2bcd.png}{%
+    \includegraphics[width=0.96\textwidth]{images/hinh4_2a_wave_bin2bcd.png}\\[4pt]
+  }{}
+  \IfFileExists{images/hinh4_2b_console_bin2bcd.png}{%
+    \includegraphics[width=0.96\textwidth]{images/hinh4_2b_console_bin2bcd.png}%
+  }{}
+  \caption{Dạng sóng (trên) và kết quả tự kiểm tra trên Tcl Console (dưới) của bin2bcd với 12 giá trị thử}
+  \label{fig:wave_bin2bcd}
+\end{figure}
+
+\section{Kết quả mô phỏng khối đọc cảm biến DHT11}
+
+Các testbench cảm biến xây dựng mô hình DHT11 giả lập đường dây open-drain kết hợp điện trở kéo lên (pullup). \texttt{tb\_dht11\_reader.v} chạy bốn ca liên tiếp: (1) đọc tốt $28\ ^\circ\text{C}$ / $60\%$, (2) cảm biến không phản hồi (timeout, mã 1), (3) sai checksum (mã 2) và (4) đọc tốt lại $30\ ^\circ\text{C}$ / $65\%$; ở ca (2) và (3) hai thanh ghi \texttt{temp} và \texttt{humi} phải giữ nguyên giá trị cũ (28 và 60). Testbench tự so sánh và in PASS/FAIL ra Tcl Console (Hình~\ref{fig:sim_dht11_reader}). Trên dạng sóng, \texttt{err\_code} lần lượt là 0, 1, 2 trong khi \texttt{temp} và \texttt{humi} giữ nguyên \texttt{1c} (28) và \texttt{3c} (60) ở hai ca lỗi, rồi cập nhật thành \texttt{1e} (30) và \texttt{41} (65) ở ca cuối. Hình~\ref{fig:sim_dht11_ctrl} là dạng sóng của phiên bản đầu \texttt{dht11\_ctrl.v}, cùng máy trạng thái và cùng giao thức với \texttt{dht11\_reader}, chỉ khác tên cổng (\texttt{valid} và \texttt{err} thay cho \texttt{done} và \texttt{err\_code}): sau hai lượt đọc (mốc khoảng $6{,}3\text{ ms}$ và $13{,}9\text{ ms}$), \texttt{temp} và \texttt{humi} cập nhật chính xác từ ($28\ ^\circ\text{C}$, $60\%$) lên ($30\ ^\circ\text{C}$, $65\%$) kèm xung \texttt{valid = 1} và \texttt{err = 0}.
+
+\insertimg{hinh4_3_dht11_ctrl.jpg}{0.88}{Dạng sóng mô phỏng khối đọc DHT11 (phiên bản đầu dht11\_ctrl.v, testbench tb\_dht11\_ctrl.v) trên Vivado}{fig:sim_dht11_ctrl}
+
+\insertimg{hinh4_4_dht11_reader.png}{0.96}{Dạng sóng và kết quả tự kiểm tra của tb\_dht11\_reader.v (Tcl Console hiển thị PASS của các ca 2, 3 và 4)}{fig:sim_dht11_reader}
+
+\section{Kết quả mô phỏng tích hợp toàn hệ thống (\texttt{tb\_top.v})}
+
+Tệp \texttt{tb\_top.v} kiểm chứng đồng thời toàn bộ chuỗi xử lý từ \texttt{dht11\_reader}, \texttt{top}, \texttt{frame\_tx}, \texttt{bin2bcd}, \texttt{uart\_tx} đến \texttt{uart\_rx}, kèm một bộ thu UART mẫu in chuỗi giải mã ra cửa sổ Tcl Console. Kết quả chạy đến $170\text{ ms}$ được thể hiện trên Hình~\ref{fig:sim_tb_top}.
+
+\insertimg{hinh4_5_tb_top.jpg}{0.94}{Dạng sóng và kết quả Tcl Console mô phỏng tích hợp toàn hệ thống (tb\_top.v)}{fig:sim_tb_top}
+
+Quan sát Hình~\ref{fig:sim_tb_top} cho thấy các kịch bản sau hoạt động đúng:
+\begin{itemize}[leftmargin=1.1cm]
+  \item Tại \texttt{seq = 0002} (lỗi TIMEOUT, \texttt{st\_r = 1}) và \texttt{seq = 0003} (lỗi CHECKSUM, \texttt{st\_r = 2}), các thanh ghi \texttt{temp\_r} và \texttt{humi\_r} giữ nguyên giá trị hợp lệ trước đó là \texttt{0x1c} ($28\ ^\circ\text{C}$) và \texttt{0x3c} ($60\%$); tới \texttt{seq = 0004} (\texttt{st\_r = 0}) mới cập nhật lên \texttt{0x1e} ($30\ ^\circ\text{C}$) và \texttt{0x41} ($65\%$).
+  \item Khi gửi lệnh \texttt{'S'}, tín hiệu \texttt{run} chuyển xuống 0 và tạm dừng lấy mẫu tại \texttt{seq = 0006} suốt $40\text{ ms}$; khi gửi lại \texttt{'S'}, \texttt{run} lên 1 và tiếp tục đếm \texttt{0007}, \texttt{0008}.
+  \item Khi gửi lệnh \texttt{'R'}, \texttt{seq} lập tức đặt lại về \texttt{0000} rồi đếm lại \texttt{0001}, \texttt{0002}, \texttt{0003}. Khi gửi lệnh \texttt{'3'}, \texttt{period[3:0]} chuyển từ \texttt{2} sang \texttt{a} ($10\text{ giây}$ mô phỏng, tức $50\text{ ms}$) và Tcl Console tiếp tục giải mã đúng các khung từ chân \texttt{uart\_tx\_pin} (ví dụ \texttt{00003,028,060,0}).
+  \item Hình~\ref{fig:sim_tb_top} dừng ở $170\text{ ms}$, ngay sau khi gửi lệnh \texttt{'3'}, nên chưa thể hiện mẫu đầu tiên theo chu kỳ $10\text{ s}$ (cần mô phỏng thêm khoảng $50\text{ ms}$). Việc lấy mẫu theo chu kỳ $10\text{ s}$ được kiểm chứng trên phần cứng thật ở Hình~\ref{fig:dash_states}(b).
+\end{itemize}

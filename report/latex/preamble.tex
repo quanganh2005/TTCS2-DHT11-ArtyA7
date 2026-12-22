@@ -1,0 +1,224 @@
+% ============================================================================
+% preamble.tex - Times New Roman 13pt, ho tro XeLaTeX & pdfLaTeX, trang-den ro net
+% ============================================================================
+
+\usepackage{iftex}
+\ifTUTeX
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{
+    \setmainfont{Times New Roman}
+  }{
+    \IfFontExistsTF{TeX Gyre Termes}{
+      \setmainfont{TeX Gyre Termes}
+    }{
+      \setmainfont{Liberation Serif}
+    }
+  }
+  \IfFontExistsTF{Consolas}{
+    \setmonofont[Scale=MatchLowercase]{Consolas}
+  }{
+    \setmonofont[Scale=MatchLowercase]{DejaVu Sans Mono}
+  }
+  \usepackage{polyglossia}
+  \setdefaultlanguage{vietnamese}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+  % Giu font monospace an toan cua T5 (tranh loi T5/pcrs khi dung mathptmx)
+  \let\origttdefault\ttdefault
+  \usepackage{mathptmx}
+  \let\ttdefault\origttdefault
+\fi
+
+% Co chu chinh 13pt
+\usepackage[fontsize=13pt]{scrextend}
+
+% Can le trang chuan bao cao (A4: Trai 3.0cm, Phai 2.0cm, Tren/Duoi 2.0cm)
+\usepackage[a4paper, left=3.0cm, right=2.0cm, top=2.0cm, bottom=2.0cm, headheight=28pt]{geometry}
+
+% Gian dong & thut dau dong
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{indentfirst}
+\setlength{\parindent}{1.0cm}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+
+% Toan hoc, bang bieu, hinh anh
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{array, booktabs, longtable, multirow, tabularx, makecell}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+
+% TikZ trang-den ve luu do thuat toan sac net
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+
+% Hyperref (dong bo font Times)
+\usepackage[colorlinks=true, linkcolor=black, citecolor=black, urlcolor=black, unicode]{hyperref}
+\usepackage{bookmark}
+\AtBeginDocument{\urlstyle{rm}}
+
+% Dong bo tat ca ky hieu, ten module trong van ban/tieu de/bang/luu do sang Times New Roman
+\renewcommand{\texttt}[1]{{\rmfamily #1}}
+\pdfstringdefDisableCommands{\def\texttt#1{#1}}
+
+% Tieu de Chuong / Muc / Tieu muc: mau den, Times New Roman
+\titleformat{\chapter}[block]
+  {\normalfont\bfseries\centering\fontsize{15pt}{20pt}\selectfont\color{black}}
+  {\MakeUppercase{\chaptername}\ \thechapter:\ }{0pt}{\MakeUppercase}
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\bfseries\centering\fontsize{15pt}{20pt}\selectfont\color{black}}
+  {}{0pt}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{6pt}{14pt}
+
+\titleformat{\section}
+  {\normalfont\bfseries\fontsize{13.5pt}{18pt}\selectfont\color{black}}
+  {\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+
+\titleformat{\subsection}
+  {\normalfont\bfseries\fontsize{13pt}{17pt}\selectfont\color{black}}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+% Chu thich hinh anh, bang bieu, doan ma: Nhan dam, noi dung chu dung thang (KHONG in nghieng)
+\captionsetup{
+  font={small},
+  labelfont={bf},
+  textfont={normalfont},
+  justification=centering,
+  labelsep=period,
+  skip=6pt
+}
+\captionsetup[sub]{
+  font={small},
+  labelfont={bf},
+  textfont={normalfont}
+}
+
+% Header & Footer sach se
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Học phần: Thực tập cơ sở 2}
+\fancyhead[R]{\small Học viện Kỹ thuật Mật mã}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\small \thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+% Muc luc, Danh sach bang bieu, Danh sach hinh ve
+\renewcommand{\cfttoctitlefont}{\hfill\bfseries\fontsize{14pt}{18pt}\selectfont\color{black}}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\renewcommand{\cftlottitlefont}{\hfill\bfseries\fontsize{14pt}{18pt}\selectfont\color{black}}
+\renewcommand{\cftafterlottitle}{\hfill}
+\renewcommand{\cftloftitlefont}{\hfill\bfseries\fontsize{14pt}{18pt}\selectfont\color{black}}
+\renewcommand{\cftafterloftitle}{\hfill}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{10pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+\setlength{\cftafterlottitleskip}{10pt}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\setlength{\cftafterloftitleskip}{10pt}
+
+\renewcommand{\cftchapfont}{\bfseries\color{black}}
+\renewcommand{\cftchappagefont}{\bfseries\color{black}}
+\renewcommand{\cftsecfont}{\normalfont\color{black}}
+\renewcommand{\cftsecpagefont}{\normalfont\color{black}}
+\renewcommand{\cftsubsecfont}{\normalfont\color{black}}
+\renewcommand{\cftsubsecpagefont}{\normalfont\color{black}}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftbeforesecskip}{2pt}
+
+% Macro chen anh an toan voi \IfFileExists
+\newcommand{\insertimg}[4]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{images/#1}{%
+      \includegraphics[width=#2\textwidth]{images/#1}%
+    }{%
+      \begin{tcolorbox}[width=#2\textwidth, colback=white, colframe=black, boxrule=0.8pt, halign=center]
+        \textbf{[KHUNG ẢNH CHỜ: \detokenize{images/#1}]}
+      \end{tcolorbox}%
+    }%
+    \caption{#3}
+    \label{#4}
+  \end{figure}%
+}
+
+% Style TikZ cho luu do thuat toan trang-den
+\tikzset{
+  fcstart/.style={
+    rectangle, rounded corners=11pt, draw=black, line width=1pt, fill=white,
+    minimum width=4.2cm, minimum height=0.95cm, align=center, font=\small\bfseries
+  },
+  fcproc/.style={
+    rectangle, draw=black, line width=0.9pt, fill=white,
+    minimum width=6.2cm, minimum height=1.0cm, align=center, font=\small
+  },
+  fcdec/.style={
+    diamond, aspect=2.3, draw=black, line width=0.9pt, fill=white,
+    inner sep=2pt, align=center, font=\small\normalfont
+  },
+  fcarr/.style={-{Stealth[length=2.3mm, width=1.6mm]}, line width=0.9pt, black}
+}
+
+% Cau hinh listings trang-den ro net, ho tro UTF-8 tieng Viet an toan
+\lstset{
+  backgroundcolor=\color{white},
+  frame=single,
+  rulecolor=\color{black!75},
+  basicstyle=\ttfamily\fontsize{9.5pt}{12.5pt}\selectfont,
+  keywordstyle=\bfseries,
+  commentstyle=\normalfont\color{black!70},
+  stringstyle=\normalfont,
+  numberstyle=\scriptsize\color{black!65},
+  numbers=left,
+  stepnumber=1,
+  numbersep=8pt,
+  tabsize=4,
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  captionpos=b,
+  xleftmargin=34pt,
+  framexleftmargin=28pt,
+  escapeinside={(*@}{@*)}
+}
+
+\lstdefinestyle{verilogstyle}{
+  language=Verilog,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morekeywords={localparam, inout, wire, reg, always, posedge, begin, end, case, endcase, default, function, endfunction, integer, module, endmodule, input, output, parameter, assign, if, else, for}
+}
+
+\lstdefinestyle{pythonstyle}{
+  language=Python,
+  morekeywords={def, import, from, as, try, except, finally, pass, raise, return, if, elif, else, for, in, not, and, or, all, None, True, False}
+}
+
+\lstdefinestyle{tclstyle}{
+  language=,
+  morekeywords={set_property, create_clock, get_ports}
+}

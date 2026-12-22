@@ -1,0 +1,32 @@
+% ============================================================================
+% chuong6.tex - Chuong 6: Ket luan, han che va huong phat trien
+% ============================================================================
+
+\chapter{KẾT LUẬN, HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN}
+
+\section{Kết luận}
+
+Đề tài ``UART đọc DHT11, stream lên PC vẽ đồ thị'' đã hoàn thành đầy đủ các mục tiêu đề ra trên bo mạch Digilent Arty A7-35T với Vivado 2022.2:
+\begin{itemize}[leftmargin=1.1cm]
+  \item Thiết kế thành công hệ thống phần cứng thuần Verilog HDL gọn nhẹ chạy đồng bộ ở $100\text{ MHz}$, chỉ dùng khoảng $1{,}2\%$ Slice LUTs (245--255 LUT), $0{,}94\%$ Flip-Flop (391 FF), không dùng BRAM và DSP, đạt ràng buộc định thời (WNS dương hơn $+3\text{ ns}$, $f_{\max} \approx 148{,}77\text{ MHz}$) với công suất ước tính khoảng $0{,}07\text{ W}$.
+  \item Hiện thực hóa chính xác giao thức một dây DHT11 (khởi động $20\text{ ms}$, đồng bộ 2 tầng Flip-Flop, thu 40 bit, kiểm tra checksum), phân biệt 3 mã trạng thái (OK, TIMEOUT, CHECKSUM) và giữ nguyên giá trị cũ khi lỗi.
+  \item Xây dựng truyền thông UART 115200 8N1 hai chiều ổn định với khung 17 ký tự ASCII, đáp ứng tức thời 5 lệnh điều khiển (\texttt{S, R, 1, 2, 3}), cảnh báo quá ngưỡng nhiệt độ qua công tắc \texttt{SW[3:0]} và 4 đèn LED, kết hợp phần mềm Python trực quan hóa thời gian thực và ghi tệp CSV.
+\end{itemize}
+
+\section{Hạn chế còn tồn tại}
+
+\begin{itemize}[leftmargin=1.1cm]
+  \item Tỉ lệ lỗi TIMEOUT ở chu kỳ $2\text{ s}$ còn khoảng $12{,}84\%\text{--}25\%$; nguyên nhân chưa được kiểm chứng bằng phép đo (nghi do dây nhảy dài, nguồn $3{,}3\text{ V}$ sát cận dưới của DHT11 và nhiễu). Hệ thống chưa có cơ chế tự thử đọc lại (retry) trước khi báo lỗi.
+  \item Cảm biến DHT11 chỉ cho độ phân giải phần nguyên $1\ ^\circ\text{C}$ và $1\%$ RH, sai số $\pm 2\ ^\circ\text{C}$ và $\pm 5\%$ RH; dải đo nhiệt độ hẹp ($0\text{--}50\ ^\circ\text{C}$) và khung dữ liệu dùng số không dấu nên không biểu diễn được nhiệt độ âm; tốc độ lấy mẫu chậm (tối thiểu $1\text{ s}$ giữa hai lần đọc).
+  \item Mốc thời gian trong tệp CSV do phía máy tính gán nên có dao động so với chu kỳ thực của FPGA; chưa có bằng chứng ILA về xung thực tế trên đường DATA.
+  \item Nút nhấn \texttt{btn0} và công tắc \texttt{sw[3:0]} chưa qua tầng đồng bộ 2 Flip-Flop; chương trình PC và phần cứng board chưa đồng bộ tự động giá trị ngưỡng cảnh báo qua khung UART; hệ thống chưa hỗ trợ lưu trữ độc lập khi ngắt kết nối máy tính.
+\end{itemize}
+
+\section{Hướng phát triển}
+
+\begin{itemize}[leftmargin=1.1cm]
+  \item Bổ sung cơ chế tự thử đọc lại 1--2 lần trước khi báo TIMEOUT, hoặc nâng cấp lên cảm biến DHT22 / SHT31 (giao tiếp I2C) để tăng độ phân giải và độ tin cậy.
+  \item Mở rộng khung UART truyền kèm giá trị ngưỡng từ \texttt{SW[3:0]} lên PC, thêm bộ đệm FIFO cho UART và tầng đồng bộ chống dội cho nút nhấn.
+  \item Dùng ILA và VIO của Vivado để bắt xung thực tế trên đường DATA của DHT11 và điều chỉnh ngưỡng, chu kỳ lấy mẫu ngay khi chạy trên bo mạch.
+  \item Tích hợp thêm màn hình OLED hiển thị tại chỗ, thẻ nhớ SD/Block RAM lưu dữ liệu cục bộ, hoặc kết nối module Wi-Fi ESP32 qua UART để truyền dữ liệu giám sát từ xa.
+\end{itemize}

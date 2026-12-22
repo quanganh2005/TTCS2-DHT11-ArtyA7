@@ -1,0 +1,208 @@
+% ============================================================================
+% chuong5.tex - Chuong 5: Trien khai tren board va danh gia ket qua
+% ============================================================================
+
+\chapter{TRIỂN KHAI TRÊN BOARD VÀ ĐÁNH GIÁ KẾT QUẢ}
+
+\section{Cấu hình gán chân (\texttt{arty.xdc}) và đấu nối phần cứng}
+
+Toàn bộ 13 chân tín hiệu của hệ thống được ánh xạ vào chip XC7A35TICSG324-1L thông qua tệp ràng buộc \texttt{arty.xdc} (Đoạn mã~\ref{lst:xdc}) với chuẩn điện áp LVCMOS33 và xung nhịp hệ thống $10{,}00\text{ ns}$ ($100\text{ MHz}$). Trên chân \texttt{dht\_data} (G13) bật thuộc tính \texttt{PULLUP true} để hỗ trợ kéo lên đường 1-dây.
+
+\begin{lstlisting}[style=tclstyle, firstnumber=1, caption={Nội dung tệp ràng buộc chân thực tế arty.xdc}, label={lst:xdc}]
+set_property -dict {PACKAGE_PIN E3 IOSTANDARD LVCMOS33} [get_ports clk]
+create_clock -period 10.00 -name sys_clk [get_ports clk]
+
+set_property -dict {PACKAGE_PIN H5  IOSTANDARD LVCMOS33} [get_ports {led[0]}]
+set_property -dict {PACKAGE_PIN J5  IOSTANDARD LVCMOS33} [get_ports {led[1]}]
+set_property -dict {PACKAGE_PIN T9  IOSTANDARD LVCMOS33} [get_ports {led[2]}]
+set_property -dict {PACKAGE_PIN T10 IOSTANDARD LVCMOS33} [get_ports {led[3]}]
+set_property -dict {PACKAGE_PIN D9  IOSTANDARD LVCMOS33} [get_ports btn0]
+set_property -dict {PACKAGE_PIN D10 IOSTANDARD LVCMOS33} [get_ports uart_tx_pin]
+set_property -dict {PACKAGE_PIN G13 IOSTANDARD LVCMOS33 PULLUP true} [get_ports dht_data]
+set_property -dict {PACKAGE_PIN A9  IOSTANDARD LVCMOS33} [get_ports uart_rx_pin]
+set_property -dict {PACKAGE_PIN A8  IOSTANDARD LVCMOS33} [get_ports {sw[0]}]
+set_property -dict {PACKAGE_PIN C11 IOSTANDARD LVCMOS33} [get_ports {sw[1]}]
+set_property -dict {PACKAGE_PIN C10 IOSTANDARD LVCMOS33} [get_ports {sw[2]}]
+set_property -dict {PACKAGE_PIN A10 IOSTANDARD LVCMOS33} [get_ports {sw[3]}]
+\end{lstlisting}
+
+Về đấu nối vật lý, module DHT11 (3 chân) nối trực tiếp vào hàng trên của cổng Pmod JA trên bo mạch Arty A7-35T: chân DATA nối JA1 (G13), chân GND nối chân 5 (GND) và chân VCC nối chân 6 (3.3V), như minh họa trên Hình~\ref{fig:pmod_ja} và ảnh chụp cận cảnh thực tế tại Hình~\ref{fig:kit_wiring}.
+
+\insertimg{hinh5_1_pmod_ja.png}{0.98}{Sơ đồ chân cổng Pmod JA và đấu nối 3 dây tới module cảm biến DHT11}{fig:pmod_ja}
+
+\insertimg{hinh5_2_kit_dau_noi.jpg}{0.84}{Ảnh chụp cận cảnh đấu nối cảm biến DHT11 vào cổng Pmod JA và cáp USB-UART}{fig:kit_wiring}
+
+\section{Kết quả kiểm thử thực tế trên PuTTY và Dashboard}
+
+Sau khi nạp tệp bitstream lên Arty A7-35T, chuỗi ASCII thô được kiểm tra trên phần mềm PuTTY (cổng COM7, 115200 8N1) như Hình~\ref{fig:putty_com7}. Dữ liệu nhận được đúng định dạng 17 ký tự (ví dụ \texttt{00051,027,052,0}), số thứ tự về \texttt{00000} khi gửi lệnh \texttt{'R'} qua UART và giá trị phản ứng nhạy theo hơi ấm thổi vào cảm biến (độ ẩm tăng từ $52\%$ lên khoảng $85\%$, nhiệt độ tăng từ $27\ ^\circ\text{C}$ lên $30\ ^\circ\text{C}$).
+
+\insertimg{hinh5_3_putty_com7.jpg}{0.92}{Chuỗi khung dữ liệu thô thu trên PuTTY (COM7, 115200 8N1)}{fig:putty_com7}
+
+Tiếp theo, chương trình \texttt{dashboard.py} được kết nối trực tiếp với bo mạch để kiểm thử các tính năng giám sát và điều khiển hai chiều. Hình~\ref{fig:dash_states} minh họa giao diện ở hai trạng thái tiêu biểu: phát hiện TIMEOUT ở chu kỳ $2\text{ s}$, và trạng thái OK kèm cảnh báo vượt ngưỡng $30\ ^\circ\text{C}$ ở chu kỳ $10\text{ s}$. Hình~\ref{fig:kit_test1} và Hình~\ref{fig:kit_test2} là ảnh chụp thực tế trên bàn thí nghiệm khi kiểm thử các lệnh \texttt{'S'} (tạm dừng), \texttt{'R'} (đặt lại số thứ tự), đổi chu kỳ $2\text{ s}$ / $4\text{ s}$; Hình~\ref{fig:kit_15min} là phiên vận hành liên tục gần 15 phút.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.95\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_4a_dash_timeout.jpg}
+    \caption{Chu kỳ 2 s, mẫu \#00419 báo TIMEOUT (giữ 29 $^\circ$C, 49\%)}
+  \end{subfigure}
+  \par\medskip
+  \begin{subfigure}[b]{0.95\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_4b_dash_ok_alarm.jpg}
+    \caption{Chu kỳ 10 s, mẫu \#00467 OK, 30 $^\circ$C bật CẢNH BÁO}
+  \end{subfigure}
+  \caption{Giao diện chương trình dashboard.py khi chạy thực tế trên cổng COM7}
+  \label{fig:dash_states}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_5a_kit_run.jpg}
+    \caption{Chế độ chạy bình thường, \#00362, 30 $^\circ$C (CẢNH BÁO)}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_5b_kit_pause.jpg}
+    \caption{Nhấn lệnh 'S' chuyển sang TẠM DỪNG (\#00470)}
+  \end{subfigure}
+  \caption{Kiểm thử thực tế trên bo mạch Arty A7-35T và chương trình PC (phần 1)}
+  \label{fig:kit_test1}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.76\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_6a_kit_2s.jpg}
+    \caption{Đặt lại seq ('R') và chọn Chu kỳ 2 s (\#00011)}
+  \end{subfigure}
+  \par\medskip
+  \begin{subfigure}[b]{0.76\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_6b_kit_4s_76pct.jpg}
+    \caption{Chọn Chu kỳ 4 s ('2'), kích thích tăng độ ẩm lên 76\%}
+  \end{subfigure}
+  \caption{Kiểm thử thực tế các lệnh 'R', chu kỳ 2 s / 4 s và đáp ứng độ ẩm}
+  \label{fig:kit_test2}
+\end{figure}
+
+\insertimg{hinh5_7_run_15min.jpg}{0.92}{Vận hành liên tục 14 phút 59 giây với hai đỉnh kích thích độ ẩm}{fig:kit_15min}
+
+Bảng~\ref{tab:kiem_thu_phancung} tổng hợp các chức năng đã kiểm chứng trên phần cứng, kèm hình minh chứng. Các kịch bản rút dây DATA có chủ đích, thay đổi công tắc \texttt{SW[3:0]} và nhấn \texttt{BTN0} chưa được ghi lại bằng ảnh nên chưa đưa vào bảng.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Tổng hợp kiểm thử chức năng trên phần cứng}
+  \label{tab:kiem_thu_phancung}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{|L{3.2cm}|L{3.4cm}|L{6.2cm}|C{2.0cm}|}
+    \hline
+    \textbf{Chức năng} & \textbf{Thao tác} & \textbf{Kết quả quan sát} & \textbf{Hình} \\
+    \hline
+    Đọc DHT11, truyền khung 17 ký tự & Nạp bitstream, mở PuTTY & Nhận các dòng dạng \texttt{00051,027,052,0} & 5.3 \\
+    \hline
+    Phản ứng với kích thích & Thổi hơi ấm vào cảm biến & Độ ẩm tăng từ $52\%$ lên khoảng $85\%$, nhiệt độ từ $27$ lên $30\ ^\circ\text{C}$ & 5.3, 5.7 \\
+    \hline
+    Phát hiện mất phản hồi & Quan sát khi DHT11 không phản hồi & Trạng thái TIMEOUT, giữ $29\ ^\circ\text{C}$ và $49\%$ & 5.4(a) \\
+    \hline
+    Cảnh báo quá ngưỡng & Nhiệt độ đạt ngưỡng & Thẻ nhiệt độ $30\ ^\circ\text{C}$ báo CẢNH BÁO & 5.4(b), 5.5(a) \\
+    \hline
+    Lệnh S & Nhấn Dừng/Chạy & Chuyển sang TẠM DỪNG & 5.5(b) \\
+    \hline
+    Lệnh R, chu kỳ 2 s & Nhấn Đặt lại và Chu kỳ 2 s & Số thứ tự về \texttt{00000} rồi đếm lại (\texttt{\#00011}) & 5.6(a) \\
+    \hline
+    Lệnh 2 và 3 (chu kỳ 4 s, 10 s) & Nhấn Chu kỳ 4 s, Chu kỳ 10 s & Khoảng cách giữa các mẫu đổi thành 4 s rồi 10 s & 5.4(b), 5.6(b) \\
+    \hline
+    Vận hành liên tục & Chạy gần 15 phút & Giao diện chạy liên tục, đồ thị cập nhật theo kích thích độ ẩm & 5.7 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Phân tích tệp dữ liệu đo thực tế (CSV)}
+
+Trong một phiên đo liên tục ở chu kỳ $2\text{ s}$, chương trình \texttt{dashboard.py} đã ghi lại tệp \texttt{data\_dht11.csv} gồm 109 mẫu liên tiếp (từ \texttt{seq = 78} tại $t = 1{,}9\text{ s}$ đến \texttt{seq = 186} tại $t = 217{,}4\text{ s}$). Các chỉ số thống kê và đồ thị diễn biến của 109 mẫu này được tổng hợp trong Bảng~\ref{tab:thong_ke_csv} và Hình~\ref{fig:csv_chart}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Thống kê định lượng từ tệp dữ liệu đo thực tế data\_dht11.csv (109 mẫu)}
+  \label{tab:thong_ke_csv}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{|L{4.2cm}|L{3.6cm}|L{7.2cm}|}
+    \hline
+    \textbf{Chỉ tiêu thống kê} & \textbf{Giá trị thực tế} & \textbf{Nhận xét} \\
+    \hline
+    Tổng số mẫu / Thời gian đo & 109 mẫu / 215,5 s & \texttt{seq} từ 78 đến 186; chu kỳ trung bình $2{,}00\text{ s}$ ($1{,}4\text{--}2{,}3\text{ s}$) \\
+    \hline
+    Số mẫu đọc tốt (\texttt{status = 0}) & 95 mẫu (87,16\%) & Cập nhật giá trị mới và vẽ đầy đủ lên đồ thị \\
+    \hline
+    Số mẫu TIMEOUT (\texttt{status = 1}) & 14 mẫu (12,84\%) & Giữ nguyên giá trị T, H hợp lệ gần nhất, không vẽ nhiễu \\
+    \hline
+    Số mẫu sai checksum (\texttt{status = 2}) & 0 mẫu (0,00\%) & Không xảy ra lỗi sai lệch bit trong chuỗi 40 bit thu được \\
+    \hline
+    Dải nhiệt độ / độ ẩm (mẫu tốt) & $29\text{--}32\ ^\circ\text{C}$ / $47\text{--}94\%$ & Trung bình nhiệt độ $30{,}73\ ^\circ\text{C}$; độ ẩm trung bình $68{,}48\%$ \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\insertimg{hinh5_8_csv_chart.png}{0.98}{Đồ thị nhiệt độ, độ ẩm và các mẫu TIMEOUT vẽ từ 109 mẫu trong tệp CSV thực tế}{fig:csv_chart}
+
+Tỉ lệ TIMEOUT là $12{,}84\%$ ở chu kỳ $2\text{ s}$ và khoảng $25\%$ (59 lỗi trên 236 mẫu) trong phiên chạy gần 15 phút ở Hình~\ref{fig:kit_15min}. Nguyên nhân có thể gồm dây nhảy dài làm sườn xung một dây chậm, nguồn $3{,}3\text{ V}$ ở mức thấp của dải cấp nguồn $3\text{--}5{,}5\text{ V}$ của DHT11 và nhiễu; đây mới là giả thuyết, chưa được kiểm chứng bằng phép đo xung trên đường DATA (ví dụ bằng ILA). Ở chu kỳ $4\text{ s}$ và $10\text{ s}$, Hình~\ref{fig:dash_states}(b) ghi nhận các mẫu \texttt{\#00466} và \texttt{\#00467} đều đọc tốt, nhưng số mẫu còn ít nên chưa đủ để kết luận tỉ lệ lỗi ở các chu kỳ này.
+
+Khoảng cách giữa các mẫu trong tệp CSV dao động $1{,}4\text{--}2{,}3\text{ s}$ dù FPGA phát khung đều đặn mỗi $2\text{ s}$ (bộ đếm dùng xung nhịp $100\text{ MHz}$). Nguyên nhân là mốc thời gian trong CSV do \texttt{dashboard.py} gán lúc xử lý dòng nhận được (hàm \texttt{time.time()} trong vòng lặp bộ hẹn giờ $100\text{ ms}$ của Matplotlib), nên chịu ảnh hưởng của độ trễ đệm USB-UART, hệ điều hành và thời gian vẽ lại giao diện. Vì vậy cột thời gian chỉ mang tính tham khảo, còn chu kỳ thực được xác định bằng số thứ tự mẫu. Độ ẩm lớn nhất $94\%$ vượt dải danh định $90\%$ RH vì hơi ẩm được thổi trực tiếp vào cảm biến (mục 2.3).
+
+\section{Đánh giá tài nguyên phần cứng, định thời và công suất}
+
+Hình~\ref{fig:vivado_reports} là ảnh chụp báo cáo phân bổ tài nguyên theo module (sau tổng hợp, tổng 255 LUT) và báo cáo định thời trên Vivado 2022.2. Bảng~\ref{tab:tonghop_tainguyen} tổng hợp các thông số sau bước định vị -- định tuyến (Post-Route) trích từ các tệp báo cáo của dự án; số LUT và slack sau định tuyến khác nhẹ so với sau tổng hợp vì công cụ tối ưu lại logic và tính trễ đường nối thực tế.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.95\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_9a_vivado_util.png}
+    \caption{Phân bổ tài nguyên theo từng module}
+  \end{subfigure}
+  \par\medskip
+  \begin{subfigure}[b]{0.95\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/hinh5_9b_vivado_timing.png}
+    \caption{Tóm tắt định thời ở xung nhịp 100 MHz}
+  \end{subfigure}
+  \caption{Báo cáo tài nguyên và định thời trên giao diện Vivado 2022.2}
+  \label{fig:vivado_reports}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Tổng hợp tài nguyên, định thời và công suất sau định tuyến (Vivado 2022.2)}
+  \label{tab:tonghop_tainguyen}
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabular}{|L{3.5cm}|L{3.8cm}|L{7.7cm}|}
+    \hline
+    \textbf{Nhóm chỉ tiêu} & \textbf{Thông số} & \textbf{Kết quả thực tế (Post-Route / .rpt)} \\
+    \hline
+    Tài nguyên FPGA & Slice LUTs & 245 / 20 800 (1,18\%) --- Post-Synth: 255 LUT \\
+    \hline
+    Tài nguyên FPGA & Slice Registers (FF) & 391 / 41 600 (0,94\%) --- 0 Latch \\
+    \hline
+    Tài nguyên FPGA & Block RAM / DSP48E1 & 0 / 50 (0,00\%) BRAM; 0 / 90 (0,00\%) DSP \\
+    \hline
+    Tài nguyên FPGA & Bonded IOB / BUFG & 13 / 210 (6,19\%) IOB; 1 / 32 (3,13\%) BUFGCTRL \\
+    \hline
+    Định thời 100 MHz & Setup (WNS / TNS) & $+3{,}278\text{ ns} / 0{,}000\text{ ns}$ (0 lỗi trên 742 endpoints; $f_{\max} \approx 148{,}77\text{ MHz}$) \\
+    \hline
+    Định thời 100 MHz & Hold (WHS / THS) & $+0{,}106\text{ ns} / 0{,}000\text{ ns}$ (0 lỗi trên 742 endpoints) \\
+    \hline
+    Định thời 100 MHz & Pulse Width (WPWS) & $+4{,}500\text{ ns} / 0{,}000\text{ ns}$ (0 lỗi trên 392 endpoints) \\
+    \hline
+    Công suất ước tính & Total On-Chip Power & $0{,}068\text{ W}$ (Dynamic $0{,}007\text{ W}$; Static $0{,}062\text{ W}$; nhiệt độ $25{,}3\ ^\circ\text{C}$) \\
+    \hline
+  \end{tabular}
+\end{table}

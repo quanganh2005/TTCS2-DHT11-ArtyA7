@@ -1,0 +1,643 @@
+% ============================================================================
+% chuong3.tex - Chuong 3: Thiet ke he thong
+% ============================================================================
+
+\chapter{THIẾT KẾ HỆ THỐNG}
+
+\section{Sơ đồ khối và nguyên lý hoạt động tổng thể}
+
+Hệ thống được xây dựng theo kiến trúc phân cấp gồm khối điều khiển trung tâm \texttt{top} liên kết bốn khối con: \texttt{dht11\_reader}, \texttt{frame\_tx} (chứa khối con \texttt{bin2bcd}), \texttt{uart\_tx} và \texttt{uart\_rx}. Toàn bộ mạch hoạt động đồng bộ theo một miền xung nhịp duy nhất $100\text{ MHz}$. Sơ đồ khối tổng thể của hệ thống được trình bày trên Hình~\ref{fig:so_do_khoi}, cây phân cấp các module trên Hình~\ref{fig:cay_phan_cap}. Sau bước Elaborated Design, Vivado báo cáo sơ đồ mạch RTL gồm 114 cell, 13 cổng I/O và 241 net.
+
+\insertimg{hinh3_1_so_do_khoi.png}{0.98}{Sơ đồ khối tổng thể hệ thống đọc cảm biến DHT11 và truyền UART lên PC}{fig:so_do_khoi}
+
+\insertimg{hinh3_2_phan_cap.png}{0.96}{Cây phân cấp module của thiết kế (số LUT/FF theo báo cáo Utilization, Hình~\ref{fig:vivado_reports}a)}{fig:cay_phan_cap}
+
+Nguyên lý phối hợp giữa các khối: khi cờ \texttt{run = 1}, bộ đếm 1 giây trong \texttt{top} đếm đủ chu kỳ ($2\text{ s}, 4\text{ s}$ hoặc $10\text{ s}$) rồi phát xung \texttt{dht\_start} cho \texttt{dht11\_reader}. Khi đọc xong 40 bit, \texttt{dht11\_reader} trả về \texttt{dht\_done}, mã trạng thái \texttt{dht\_err} và cặp giá trị \texttt{temp}, \texttt{humi}. Nếu \texttt{dht\_err = 0}, \texttt{top} cập nhật giá trị mới; nếu gặp lỗi (1 hoặc 2), \texttt{top} giữ nguyên giá trị hợp lệ trước đó. Tiếp theo, \texttt{top} kích \texttt{frame\_start} để \texttt{frame\_tx} gọi \texttt{bin2bcd} đổi \texttt{seq}, \texttt{temp\_r}, \texttt{humi\_r} sang BCD và đẩy 17 ký tự ASCII qua \texttt{uart\_tx} lên PC. Song song đó, \texttt{uart\_rx} lắng nghe cổng COM7 để nhận 5 lệnh điều khiển \texttt{S, R, 1, 2, 3} từ máy tính.
+
+\section{Khung truyền dữ liệu, lệnh điều khiển và hiển thị LED}
+
+Mỗi bản tin gửi từ FPGA lên máy tính là một dòng ASCII cố định 17 ký tự theo định dạng:
+\begin{center}
+\textbf{\texttt{SSSSS,TTT,HHH,E\textbackslash r\textbackslash n}}
+\end{center}
+Trong đó: \texttt{SSSSS} là số thứ tự mẫu 5 chữ số (\texttt{00000--65535}), \texttt{TTT} là nhiệt độ 3 chữ số ($^\circ\text{C}$), \texttt{HHH} là độ ẩm 3 chữ số ($\%$), \texttt{E} là mã trạng thái 1 chữ số (0: OK, 1: TIMEOUT, 2: CHECKSUM), kết thúc bằng hai ký tự xuống dòng \texttt{\textbackslash r\textbackslash n} (\texttt{0x0D}, \texttt{0x0A}). Quy ước tập lệnh UART từ PC, công thức ngưỡng cảnh báo và ý nghĩa 4 đèn LED trên bo mạch được tóm tắt trong Bảng~\ref{tab:tap_lenh_led}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Quy ước tập lệnh điều khiển UART, ngưỡng cảnh báo và 4 đèn LED trạng thái}
+  \label{tab:tap_lenh_led}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{|L{3.5cm}|L{3.6cm}|L{7.9cm}|}
+    \hline
+    \textbf{Nhóm chức năng} & \textbf{Ký hiệu / Lệnh} & \textbf{Hành vi trong top.v} \\
+    \hline
+    Lệnh PC (UART RX) & \texttt{'S'} hoặc \texttt{'s'} & Đảo trạng thái chạy/tạm dừng (\texttt{run <= \textasciitilde{}run}) \\
+    \hline
+    Lệnh PC (UART RX) & \texttt{'R'} hoặc \texttt{'r'} & Đặt lại số thứ tự mẫu về 00000 (\texttt{seq <= 0}) \\
+    \hline
+    Lệnh PC (UART RX) & \texttt{'1' / '2' / '3'} & Chọn chu kỳ lấy mẫu 2 s / 4 s / 10 s \\
+    \hline
+    Ngưỡng cảnh báo & \texttt{thresh = 20 + sw[3:0]} & Dải $20\text{--}35\ ^\circ\text{C}$; \texttt{alarm = 1} khi đã có ít nhất một lần đọc (\texttt{have = 1}) và \texttt{temp\_r >= thresh} \\
+    \hline
+    LED trạng thái & LD4 (\texttt{led[0]}, H5) & Sáng khi đã có ít nhất một lần đọc và mẫu gần nhất đọc tốt (\texttt{have \&\& st\_r == 0}) \\
+    \hline
+    LED trạng thái & LD5 (\texttt{led[1]}, J5) & Sáng khi đã có ít nhất một lần đọc và mẫu gần nhất bị lỗi (\texttt{have \&\& st\_r != 0}) \\
+    \hline
+    LED trạng thái & LD6 (\texttt{led[2]}, T9) & Sáng khi kích hoạt cảnh báo quá ngưỡng nhiệt độ (\texttt{alarm = have \&\& temp\_r >= thresh}) \\
+    \hline
+    LED trạng thái & LD7 (\texttt{led[3]}, T10) & Sáng khi hệ thống đang ở chế độ chạy (\texttt{run == 1}) \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Thiết kế chi tiết các module Verilog HDL}
+
+Các đoạn mã dưới đây là mã nguồn thực tế của dự án. Số dòng bắt đầu từ 23 vì đã lược phần ghi chú tiêu đề do Vivado tự sinh ở đầu mỗi tệp.
+
+\subsection{Module đọc cảm biến \texttt{dht11\_reader.v}}
+
+Module \texttt{dht11\_reader} tích hợp bộ chia nhịp $1\ \mu\text{s}$ (đếm \texttt{0..99}), bộ đệm cực thu hở (\texttt{assign dht\_data = oe ? 1'b0 : 1'bz}), bộ đồng bộ 2 Flip-Flop (\texttt{d0, d1}) và máy trạng thái 8 trạng thái như trên Hình~\ref{fig:fsm_dht11}. Sau khi thả nổi bus ở \texttt{S\_START}, trạng thái \texttt{S\_REL} chờ đủ $5\ \mu\text{s}$ mới bắt đầu dò cạnh xuống của cảm biến để tránh nhận nhầm mức thấp còn sót. Mã nguồn thực tế được trình bày tại Đoạn mã~\ref{lst:dht11_reader}.
+
+\insertimg{hinh3_3_fsm_dht11.png}{0.96}{Biểu đồ chuyển trạng thái FSM 8 trạng thái của module dht11\_reader}{fig:fsm_dht11}
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module dht11\_reader.v}, label={lst:dht11_reader}]
+module dht11_reader #(
+    parameter T_START = 20_000
+)(
+    input        clk,
+    input        rst,
+    input        start,
+    inout        dht_data,
+    output reg        done     = 0,
+    output reg [1:0]  err_code = 0,
+    output reg [7:0]  temp     = 0,
+    output reg [7:0]  humi     = 0
+);
+    reg oe = 0;
+    assign dht_data = oe ? 1'b0 : 1'bz;
+
+    reg d0 = 1, d1 = 1;
+    always @(posedge clk) begin d0 <= dht_data; d1 <= d0; end
+
+    reg [6:0] c = 0;
+    wire tick = (c == 99);
+    always @(posedge clk) c <= tick ? 7'd0 : c + 7'd1;
+
+    localparam S_IDLE = 0, S_START = 1, S_REL = 2, S_RESP_L = 3,
+               S_RESP_H = 4, S_BIT_L = 5, S_BIT_H = 6, S_DONE = 7;
+
+    reg [2:0]  state = S_IDLE;
+    reg [15:0] t     = 0;
+    reg [5:0]  nbit  = 0;
+    reg [39:0] sh    = 0;
+
+    wire [7:0] sum = sh[39:32] + sh[31:24] + sh[23:16] + sh[15:8];
+
+    always @(posedge clk) begin
+        done <= 0;
+        if (tick) t <= t + 1;
+
+        if (rst) begin
+            state <= S_IDLE; t <= 0; oe <= 0;
+        end else case (state)
+            S_IDLE: begin
+                oe <= 0; t <= 0;
+                if (start) begin oe <= 1; state <= S_START; end
+            end
+            S_START: if (tick && t >= T_START) begin
+                oe <= 0; t <= 0; state <= S_REL;
+            end
+            S_REL: begin
+                if (!d1 && t >= 5) begin t <= 0; state <= S_RESP_L; end
+                else if (t > 200) begin err_code <= 1; done <= 1; state <= S_IDLE; end
+            end
+            S_RESP_L: begin
+                if (d1) begin t <= 0; state <= S_RESP_H; end
+                else if (t > 200) begin err_code <= 1; done <= 1; state <= S_IDLE; end
+            end
+            S_RESP_H: begin
+                if (!d1) begin t <= 0; nbit <= 0; state <= S_BIT_L; end
+                else if (t > 200) begin err_code <= 1; done <= 1; state <= S_IDLE; end
+            end
+            S_BIT_L: begin
+                if (d1) begin t <= 0; state <= S_BIT_H; end
+                else if (t > 100) begin err_code <= 1; done <= 1; state <= S_IDLE; end
+            end
+            S_BIT_H: begin
+                if (!d1) begin
+                    sh <= {sh[38:0], (t > 40)};
+                    t <= 0;
+                    if (nbit == 39) state <= S_DONE;
+                    else begin nbit <= nbit + 1; state <= S_BIT_L; end
+                end else if (t > 150) begin err_code <= 1; done <= 1; state <= S_IDLE; end
+            end
+            S_DONE: begin
+                if (sum == sh[7:0]) begin
+                    humi <= sh[39:32];
+                    temp <= sh[23:16];
+                    err_code <= 0;
+                end else err_code <= 2;
+                done <= 1;
+                state <= S_IDLE;
+            end
+        endcase
+    end
+endmodule
+\end{lstlisting}
+
+\subsection{Module chuyển đổi nhị phân sang BCD \texttt{bin2bcd.v}}
+
+Module \texttt{bin2bcd} thực hiện thuật toán Double Dabble cho đầu vào 16-bit, tạo 5 chữ số BCD (20 bit) trong 16 chu kỳ xung nhịp thông qua hàm tổ hợp \texttt{adj3} cộng 3 cho các nhóm 4-bit $\ge 5$ trước khi dịch trái toàn bộ thanh ghi \texttt{\{r, sh\}}. Mã nguồn thực tế được trình bày tại Đoạn mã~\ref{lst:bin2bcd}.
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module bin2bcd.v}, label={lst:bin2bcd}]
+module bin2bcd(
+    input         clk,
+    input         rst,
+    input         start,
+    input  [15:0] bin,
+    output reg    busy = 0,
+    output reg    done = 0,
+    output [19:0] bcd
+);
+    reg [15:0] sh  = 0;
+    reg [19:0] r   = 0;
+    reg [4:0]  cnt = 0;
+    assign bcd = r;
+
+    function [19:0] adj3;
+        input [19:0] v;
+        integer i;
+        reg [19:0] t;
+        begin
+            t = v;
+            for (i = 0; i < 5; i = i + 1)
+                if (v[4*i +: 4] >= 4'd5)
+                    t[4*i +: 4] = v[4*i +: 4] + 4'd3;
+            adj3 = t;
+        end
+    endfunction
+
+    always @(posedge clk) begin
+        done <= 0;
+        if (rst) begin
+            busy <= 0; cnt <= 0;
+        end else if (!busy) begin
+            if (start) begin
+                busy <= 1; sh <= bin; r <= 0; cnt <= 0;
+            end
+        end else begin
+            {r, sh} <= {adj3(r), sh} << 1;
+            cnt <= cnt + 1;
+            if (cnt == 15) begin busy <= 0; done <= 1; end
+        end
+    end
+endmodule
+\end{lstlisting}
+
+\subsection{Module đóng gói khung truyền \texttt{frame\_tx.v}}
+
+Module \texttt{frame\_tx} chốt dữ liệu đầu vào khi có xung \texttt{start}, dùng chung một thực thể \texttt{bin2bcd} qua 3 lượt chuyển đổi tuần tự (\texttt{cv = 0, 1, 2}) để đổi \texttt{seq}, \texttt{temp} và \texttt{humi}, sau đó tra hàm \texttt{ch\_at(idx)} đẩy đủ 17 byte sang \texttt{uart\_tx}. Hai trạng thái \texttt{W1} và \texttt{W2} tạo đúng 1 chu kỳ đệm chờ cờ \texttt{tx\_busy} lên mức 1 trước khi kiểm tra truyền xong byte. Biểu đồ FSM và mã nguồn được thể hiện ở Hình~\ref{fig:fsm_frame} và Đoạn mã~\ref{lst:frame_tx}.
+
+\insertimg{hinh3_4_fsm_frame_tx.png}{0.98}{Biểu đồ chuyển trạng thái FSM 6 trạng thái của module frame\_tx}{fig:fsm_frame}
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module frame\_tx.v}, label={lst:frame_tx}]
+module frame_tx(
+    input         clk,
+    input         rst,
+    input         start,
+    input  [15:0] seq,
+    input  [7:0]  temp,
+    input  [7:0]  humi,
+    input  [1:0]  st,
+    output reg        tx_start = 0,
+    output reg [7:0]  tx_data  = 0,
+    input             tx_busy,
+    output reg        busy     = 0
+);
+    reg  [15:0] bin = 0;
+    reg         b_start = 0;
+    wire        b_done;
+    wire [19:0] bcd;
+    bin2bcd u_b2b(.clk(clk), .rst(rst), .start(b_start), .bin(bin),
+                  .busy(), .done(b_done), .bcd(bcd));
+
+    reg [15:0] r_seq = 0;
+    reg [7:0]  r_temp = 0, r_humi = 0;
+    reg [1:0]  r_st = 0;
+    reg [19:0] d_seq = 0;
+    reg [11:0] d_t = 0, d_h = 0;
+
+    function [7:0] ch_at;
+        input [4:0] i;
+        begin
+            case (i)
+                0:  ch_at = 8'h30 + d_seq[19:16];
+                1:  ch_at = 8'h30 + d_seq[15:12];
+                2:  ch_at = 8'h30 + d_seq[11:8];
+                3:  ch_at = 8'h30 + d_seq[7:4];
+                4:  ch_at = 8'h30 + d_seq[3:0];
+                5:  ch_at = 8'h2C;
+                6:  ch_at = 8'h30 + d_t[11:8];
+                7:  ch_at = 8'h30 + d_t[7:4];
+                8:  ch_at = 8'h30 + d_t[3:0];
+                9:  ch_at = 8'h2C;
+                10: ch_at = 8'h30 + d_h[11:8];
+                11: ch_at = 8'h30 + d_h[7:4];
+                12: ch_at = 8'h30 + d_h[3:0];
+                13: ch_at = 8'h2C;
+                14: ch_at = 8'h30 + r_st;
+                15: ch_at = 8'h0D;
+                default: ch_at = 8'h0A;
+            endcase
+        end
+    endfunction
+
+    localparam IDLE = 0, CV_GO = 1, CV_WAIT = 2, SEND = 3, W1 = 4, W2 = 5;
+    reg [2:0] state = IDLE;
+    reg [1:0] cv  = 0;
+    reg [4:0] idx = 0;
+
+    always @(posedge clk) begin
+        tx_start <= 0; b_start <= 0;
+        if (rst) begin
+            state <= IDLE; busy <= 0;
+        end else begin
+            case (state)
+                IDLE: if (start) begin
+                    r_seq <= seq; r_temp <= temp; r_humi <= humi; r_st <= st;
+                    busy <= 1; cv <= 0; state <= CV_GO;
+                end
+                CV_GO: begin
+                    case (cv)
+                        0: bin <= r_seq;
+                        1: bin <= {8'd0, r_temp};
+                        default: bin <= {8'd0, r_humi};
+                    endcase
+                    b_start <= 1; state <= CV_WAIT;
+                end
+                CV_WAIT: if (b_done) begin
+                    case (cv)
+                        0: d_seq <= bcd;
+                        1: d_t   <= bcd[11:0];
+                        default: d_h <= bcd[11:0];
+                    endcase
+                    if (cv == 2) begin idx <= 0; state <= SEND; end
+                    else begin cv <= cv + 1; state <= CV_GO; end
+                end
+                SEND: if (!tx_busy) begin
+                    tx_data <= ch_at(idx); tx_start <= 1; state <= W1;
+                end
+                W1: state <= W2;
+                W2: if (!tx_busy) begin
+                    if (idx == 16) begin busy <= 0; state <= IDLE; end
+                    else begin idx <= idx + 1; state <= SEND; end
+                end
+                default: state <= IDLE;
+            endcase
+        end
+    end
+endmodule
+\end{lstlisting}
+
+\subsection{Các module truyền thông UART \texttt{uart\_tx.v} và \texttt{uart\_rx.v}}
+
+Hai module \texttt{uart\_tx} và \texttt{uart\_rx} cùng dùng máy trạng thái 4 trạng thái (\texttt{IDLE, START, DATA, STOP}) với $\mathrm{CLKS} = 868$ (Hình~\ref{fig:fsm_uart}). Phía phát đẩy lần lượt từ LSB đến MSB; phía thu đồng bộ 2 Flip-Flop, kiểm tra giữa bit Start ở $\mathrm{HALF} = 434$ để chống nhiễu, dịch phải 8 bit dữ liệu rồi chỉ xuất \texttt{valid = 1} khi bit Stop đạt mức 1. Mã nguồn thực tế nằm ở Đoạn mã~\ref{lst:uart_tx} và Đoạn mã~\ref{lst:uart_rx}.
+
+\insertimg{hinh3_5_fsm_uart.png}{0.96}{Biểu đồ chuyển trạng thái FSM của uart\_tx và uart\_rx}{fig:fsm_uart}
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module uart\_tx.v}, label={lst:uart_tx}]
+module uart_tx #(
+    parameter CLK_FREQ = 100_000_000,
+    parameter BAUD     = 115200
+)(
+    input        clk,
+    input        rst,
+    input  [7:0] data,
+    input        start,     // xung 1 chu ky de bat dau gui
+    output reg   tx = 1,
+    output reg   busy = 0
+);
+    localparam CLKS = CLK_FREQ / BAUD;   // 868
+    localparam IDLE = 2'd0, START = 2'd1, DATA = 2'd2, STOP = 2'd3;
+
+    reg [1:0]  state   = IDLE;
+    reg [15:0] clk_cnt = 0;
+    reg [2:0]  bit_idx = 0;
+    reg [7:0]  shreg   = 0;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            state <= IDLE; tx <= 1; busy <= 0; clk_cnt <= 0; bit_idx <= 0;
+        end else begin
+            case (state)
+                IDLE: begin
+                    tx <= 1; busy <= 0; clk_cnt <= 0; bit_idx <= 0;
+                    if (start) begin
+                        shreg <= data; busy <= 1; state <= START;
+                    end
+                end
+                START: begin
+                    tx <= 0;
+                    if (clk_cnt == CLKS-1) begin clk_cnt <= 0; state <= DATA; end
+                    else clk_cnt <= clk_cnt + 1;
+                end
+                DATA: begin
+                    tx <= shreg[bit_idx];
+                    if (clk_cnt == CLKS-1) begin
+                        clk_cnt <= 0;
+                        if (bit_idx == 7) state <= STOP;
+                        else bit_idx <= bit_idx + 1;
+                    end else clk_cnt <= clk_cnt + 1;
+                end
+                STOP: begin
+                    tx <= 1;
+                    if (clk_cnt == CLKS-1) begin clk_cnt <= 0; state <= IDLE; end
+                    else clk_cnt <= clk_cnt + 1;
+                end
+            endcase
+        end
+    end
+endmodule
+\end{lstlisting}
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module uart\_rx.v}, label={lst:uart_rx}]
+module uart_rx #(
+    parameter CLK_FREQ = 100_000_000,
+    parameter BAUD     = 115200
+)(
+    input        clk,
+    input        rst,
+    input        rx,
+    output reg [7:0] data  = 0,
+    output reg       valid = 0
+);
+    localparam CLKS = CLK_FREQ / BAUD;
+    localparam HALF = CLKS / 2;
+
+    reg r0 = 1, r1 = 1;
+    always @(posedge clk) begin r0 <= rx; r1 <= r0; end
+
+    localparam IDLE = 2'd0, START = 2'd1, DATA = 2'd2, STOP = 2'd3;
+    reg [1:0]  state = IDLE;
+    reg [15:0] cnt   = 0;
+    reg [2:0]  idx   = 0;
+    reg [7:0]  sh    = 0;
+
+    always @(posedge clk) begin
+        valid <= 0;
+        if (rst) begin
+            state <= IDLE; cnt <= 0; idx <= 0;
+        end else begin
+            case (state)
+                IDLE: begin
+                    cnt <= 0; idx <= 0;
+                    if (!r1) state <= START;
+                end
+                START: begin
+                    if (cnt == HALF-1) begin
+                        cnt <= 0;
+                        if (!r1) state <= DATA;
+                        else     state <= IDLE;
+                    end else cnt <= cnt + 1;
+                end
+                DATA: begin
+                    if (cnt == CLKS-1) begin
+                        cnt <= 0;
+                        sh  <= {r1, sh[7:1]};
+                        if (idx == 7) state <= STOP;
+                        else idx <= idx + 1;
+                    end else cnt <= cnt + 1;
+                end
+                STOP: begin
+                    if (cnt == CLKS-1) begin
+                        cnt <= 0; state <= IDLE;
+                        if (r1) begin data <= sh; valid <= 1; end
+                    end else cnt <= cnt + 1;
+                end
+            endcase
+        end
+    end
+endmodule
+\end{lstlisting}
+
+\subsection{Module điều khiển trung tâm \texttt{top.v}}
+
+Module \texttt{top} kết nối 4 khối con trên, cung cấp hai tham số \texttt{SEC\_CLKS} và \texttt{T\_START} để phục vụ rút ngắn thời gian mô phỏng, quản lý bộ đếm giây, chốt giá trị hợp lệ, tăng \texttt{seq} và điều khiển 4 đèn LED. Mã nguồn thực tế của module \texttt{top.v} được trình bày tại Đoạn mã~\ref{lst:top}.
+
+\begin{lstlisting}[style=verilogstyle, firstnumber=23, caption={Mã nguồn Verilog thực tế của module top.v}, label={lst:top}]
+module top #(
+    parameter SEC_CLKS = 100_000_000,
+    parameter T_START  = 20_000
+)(
+    input        clk,
+    input        btn0,
+    input  [3:0] sw,
+    input        uart_rx_pin,
+    output       uart_tx_pin,
+    inout        dht_data,
+    output [3:0] led
+);
+    wire rst = btn0;
+
+    wire [7:0] rx_data;
+    wire       rx_valid;
+    uart_rx u_rx(.clk(clk), .rst(rst), .rx(uart_rx_pin),
+                 .data(rx_data), .valid(rx_valid));
+
+    wire       tx_busy, tx_start;
+    wire [7:0] tx_data;
+    uart_tx u_tx(.clk(clk), .rst(rst), .data(tx_data), .start(tx_start),
+                 .tx(uart_tx_pin), .busy(tx_busy));
+
+    reg        dht_start = 0;
+    wire       dht_done;
+    wire [1:0] dht_err;
+    wire [7:0] dht_temp, dht_humi;
+    dht11_reader #(.T_START(T_START)) u_dht(.clk(clk), .rst(rst), .start(dht_start), .dht_data(dht_data),
+                       .done(dht_done), .err_code(dht_err),
+                       .temp(dht_temp), .humi(dht_humi));
+
+    reg        frame_start = 0;
+    reg [15:0] seq    = 0;
+    reg [7:0]  temp_r = 0, humi_r = 0;
+    reg [1:0]  st_r   = 0;
+    frame_tx u_frame(.clk(clk), .rst(rst), .start(frame_start),
+                     .seq(seq), .temp(temp_r), .humi(humi_r), .st(st_r),
+                     .tx_start(tx_start), .tx_data(tx_data), .tx_busy(tx_busy),
+                     .busy());
+
+    reg [26:0] tick_cnt = 0;
+    wire sec_tick = (tick_cnt == SEC_CLKS - 1);
+    always @(posedge clk)
+        tick_cnt <= (rst || sec_tick) ? 27'd0 : tick_cnt + 27'd1;
+
+    reg       run      = 1;
+    reg [3:0] period   = 4'd2;
+    reg [3:0] sec_cnt  = 0;
+    reg       wait_dht = 0;
+    reg       have     = 0;
+
+    always @(posedge clk) begin
+        dht_start   <= 0;
+        frame_start <= 0;
+        if (rst) begin
+            run <= 1; period <= 2; sec_cnt <= 0; wait_dht <= 0;
+            seq <= 0; temp_r <= 0; humi_r <= 0; st_r <= 0; have <= 0;
+        end else begin
+            if (frame_start) seq <= seq + 1;
+
+            if (rx_valid) begin
+                case (rx_data)
+                    "S", "s": run <= ~run;
+                    "R", "r": seq <= 0;
+                    "1": period <= 4'd2;
+                    "2": period <= 4'd4;
+                    "3": period <= 4'd10;
+                    default: ;
+                endcase
+            end
+
+            if (sec_tick && run && !wait_dht) begin
+                if (sec_cnt + 4'd1 >= period) begin
+                    sec_cnt <= 0; dht_start <= 1; wait_dht <= 1;
+                end else sec_cnt <= sec_cnt + 4'd1;
+            end
+
+            if (dht_done) begin
+                wait_dht <= 0;
+                if (dht_err == 2'd0) begin
+                    temp_r <= dht_temp; humi_r <= dht_humi;
+                end
+                st_r <= dht_err;
+                have <= 1;
+                frame_start <= 1;
+            end
+        end
+    end
+
+    wire [7:0] thresh = 8'd20 + {4'd0, sw};
+    wire alarm = have && (temp_r >= thresh);
+
+    assign led = {run, alarm, have && (st_r != 2'd0), have && (st_r == 2'd0)};
+endmodule
+\end{lstlisting}
+
+\section{Thiết kế chương trình giám sát trên máy tính (\texttt{dashboard.py})}
+
+Chương trình \texttt{dashboard.py} được viết bằng Python sử dụng thư viện pySerial để đọc/ghi cổng COM7 (115200 8N1) và thư viện Matplotlib để xây dựng giao diện giám sát thời gian thực. Cấu trúc phần mềm gồm các thành phần chính:
+\begin{itemize}[leftmargin=1.1cm]
+  \item \textbf{Lớp \texttt{State}:} duy trì bộ đệm trượt 120 mẫu gần nhất cho đồ thị, bảng nhật ký 9 mẫu cuối, bộ đếm thống kê min/trung bình/max và số mẫu tốt/lỗi. Khi nhận mẫu có \texttt{status != 0}, chương trình chỉ tăng bộ đếm lỗi và ghi nhật ký chứ không vẽ điểm sai lên đồ thị.
+  \item \textbf{Lớp \texttt{RealLink} và hàm \texttt{parse}:} đọc không chặn từng dòng từ cổng COM, tách 4 trường dữ liệu (\texttt{seq, temp, humi, status}) và gửi byte lệnh \texttt{S, R, 1, 2, 3} xuống FPGA khi người dùng bấm nút.
+  \item \textbf{Giao diện Dashboard và ghi CSV:} hiển thị 5 thẻ chỉ số (Nhiệt độ, Độ ẩm, Trạng thái, Số thứ tự, Điều khiển), 2 đồ thị theo thời gian, 2 bảng Thống kê / Nhật ký và 6 nút bấm tương tác; đồng thời tự động ghi từng mẫu vào tệp CSV và hỗ trợ xuất ảnh PNG độ phân giải 200 DPI. Lưu đồ thuật toán vòng lặp thu nhận và cập nhật giao diện được thể hiện ở Hình~\ref{fig:fc_dashboard}, và mã nguồn trích dẫn ở Đoạn mã~\ref{lst:dashboard}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm]
+    \node[fcstart] (st) {Bắt đầu vòng lặp (chu kỳ 100 ms)};
+    \node[fcproc, below=0.55cm of st] (poll) {Đọc các dòng mới từ cổng COM (\texttt{link.poll()})};
+    \node[fcdec, below=0.55cm of poll] (par) {Hàm \texttt{parse(line)} hợp lệ?};
+    \node[fcproc, below=0.6cm of par] (csv) {Gọi \texttt{st.add(*r)} và ghi mẫu vào tệp CSV};
+    \node[fcdec, below=0.55cm of csv] (st0) {Điều kiện \texttt{status == 0}?};
+    \node[fcproc, minimum width=4.6cm] (ok) at ($(st0.south)+(-3.1cm,-1.35cm)$) {Cập nhật chuỗi giá trị T, H\\lên đồ thị thời gian thực};
+    \node[fcproc, minimum width=4.6cm] (err) at ($(st0.south)+(3.1cm,-1.35cm)$) {Tăng bộ đếm lỗi, giữ nguyên\\đồ thị, ghi nhật ký};
+    \node[fcproc, below=2.65cm of st0] (ui) {Làm mới thẻ chỉ số, thống kê và vẽ lại giao diện};
+    \node[fcstart, below=0.55cm of ui] (ed) {Chờ chu kỳ 100 ms tiếp theo};
+
+    \draw[fcarr] (st) -- (poll);
+    \draw[fcarr] (poll) -- (par);
+    \draw[fcarr] (par) -- node[right, font=\small] {Đúng} (csv);
+    \draw[fcarr] (par.east) -- ($(par.east -| err.east)+(0.7cm,0)$) node[above, pos=0.35, font=\small] {Sai} |- (ui.east);
+    \draw[fcarr] (csv) -- (st0);
+    \draw[fcarr] (st0.west) -| node[above, pos=0.25, font=\small] {Đúng} (ok.north);
+    \draw[fcarr] (st0.east) -| node[above, pos=0.25, font=\small] {Sai} (err.north);
+    \draw[fcarr] (ok.south) -- ++(0,-0.45cm) -| ([xshift=-1.4cm]ui.north);
+    \draw[fcarr] (err.south) -- ++(0,-0.45cm) -| ([xshift=1.4cm]ui.north);
+    \draw[fcarr] (ui) -- (ed);
+  \end{tikzpicture}
+  \caption{Lưu đồ thuật toán vòng lặp thu nhận và hiển thị trên chương trình dashboard.py}
+  \label{fig:fc_dashboard}
+\end{figure}
+
+\begin{lstlisting}[style=pythonstyle, firstnumber=463, caption={Hàm tách khung và vòng lặp thu nhận UART trong dashboard.py}, label={lst:dashboard}]
+def parse(line):
+    parts = line.split(",")
+    if len(parts) != 4 or not all(p.isdigit() for p in parts):
+        return None
+    return tuple(int(p) for p in parts)
+
+
+def main():
+    import matplotlib.pyplot as plt
+    plt.rcParams["keymap.save"] = []
+    plt.rcParams["keymap.home"] = []
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", default=PORT)
+    ap.add_argument("--baud", type=int, default=BAUD)
+    ap.add_argument("--thr", type=int, default=30)
+    ap.add_argument("--demo", action="store_true")
+    args = ap.parse_args()
+
+    st = State()
+    st.port = args.port
+    st.thr = args.thr
+    st.demo = args.demo
+    if args.demo:
+        link = DemoLink()
+    else:
+        if serial is None:
+            raise SystemExit("(*@{\ttfamily Chưa cài pyserial}@*): py -m pip install pyserial")
+        try:
+            link = RealLink(args.port, args.baud)
+        except Exception as e:
+            raise SystemExit(f"(*@{\ttfamily Không mở được cổng}@*) {args.port}: {e}")
+    st.connected = True
+
+    prefix = "demo" if args.demo else "data"
+    fname = time.strftime(f"{prefix}_%Y%m%d_%H%M%S.csv")
+    fcsv = open(fname, "w", newline="")
+    wr = csv.writer(fcsv)
+    wr.writerow(["time_s", "seq", "temp_C", "humi_pct", "status"])
+
+    dash = Dashboard(st, "dark", True, send=link.send)
+    dash.refresh()
+    last = {"t": 0.0}
+
+    def tick():
+        changed = False
+        try:
+            for line in link.poll():
+                r = parse(line)
+                if r:
+                    st.add(*r)
+                    wr.writerow([round(time.time() - st.t0, 1), *r])
+                    fcsv.flush()
+                    changed = True
+        except Exception:
+            if st.connected:
+                st.connected = False
+                changed = True
+        if changed or time.time() - last["t"] >= 1:
+            dash.refresh()
+            dash.fig.canvas.draw_idle()
+            last["t"] = time.time()
+
+    timer = dash.fig.canvas.new_timer(interval=100)
+    timer.add_callback(tick)
+    timer.start()
+    try:
+        plt.show()
+    finally:
+        try:
+            link.close()
+        except Exception:
+            pass
+        fcsv.close()
+        print("(*@{\ttfamily Đã lưu}@*):", fname)
+
+
+if __name__ == "__main__":
+    main()
+\end{lstlisting}

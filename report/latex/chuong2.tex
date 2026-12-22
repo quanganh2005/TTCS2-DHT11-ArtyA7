@@ -1,0 +1,225 @@
+% ============================================================================
+% chuong2.tex - Chuong 2: Co so ly thuyet
+% ============================================================================
+
+\chapter{CƠ SỞ LÝ THUYẾT}
+
+\section{Tổng quan về FPGA}
+
+\subsection{Khái niệm và đặc điểm}
+
+FPGA (Field-Programmable Gate Array -- mảng cổng lập trình được tại hiện trường) là vi mạch số có cấu trúc logic bên trong cấu hình lại được nhiều lần sau khi sản xuất. Khác với vi điều khiển thực thi chương trình theo từng lệnh trên một lõi xử lý cố định, thiết kế trên FPGA thực chất là mô tả một mạch điện số: công cụ tổng hợp biến mô tả đó thành tệp cấu hình (bitstream) rồi nạp vào chip.
+
+Đặc điểm này mang lại lợi ích trực tiếp cho đề tài. Các khối như bộ đo độ rộng xung $26\ \mu\text{s}$ và $70\ \mu\text{s}$ của DHT11, bộ phát và bộ thu UART, bộ đếm lịch lấy mẫu đều là mạch riêng chạy đồng thời theo xung nhịp, không phải chia sẻ thời gian của một CPU; định thời của từng khối vì thế xác định chính xác đến từng chu kỳ xung nhịp.
+
+\subsection{Cấu trúc cơ bản của FPGA dòng Artix-7}
+
+Một FPGA gồm mảng các khối logic khả trình nối với nhau bằng hệ thống dây dẫn lập trình được, bao quanh bởi các khối vào/ra (Hình~\ref{fig:fpga_arch}). Các thành phần chính của dòng Artix-7:
+
+\insertimg{hinh2_1_fpga_arch_lut.png}{0.88}{Kiến trúc tổng quát của FPGA và cấu tạo phần tử logic (LUT -- Flip-Flop)}{fig:fpga_arch}
+
+\begin{itemize}[leftmargin=1.1cm]
+  \item \textbf{Khối logic cấu hình được (CLB):} mỗi CLB chứa các slice; mỗi slice gồm 4 bảng tra LUT 6 đầu vào và 8 Flip-Flop. Một LUT6 thực hiện được bất kỳ hàm logic nào của 6 biến, còn Flip-Flop lưu trạng thái cho bộ đếm, thanh ghi và máy trạng thái.
+  \item \textbf{Mạng liên kết lập trình được:} các ma trận chuyển mạch nối ngõ ra của khối này với ngõ vào của khối khác; độ trễ đường nối ảnh hưởng trực tiếp đến tần số xung nhịp tối đa của thiết kế.
+  \item \textbf{Khối vào/ra (IOB):} giao tiếp với chân vật lý, hỗ trợ nhiều chuẩn điện áp (đề tài dùng LVCMOS33), bộ đệm ba trạng thái và điện trở kéo lên bật được bằng ràng buộc.
+  \item \textbf{Block RAM và DSP48E1:} bộ nhớ nội và khối nhân -- cộng chuyên dụng; đề tài không dùng hai loại tài nguyên này.
+  \item \textbf{Mạng xung nhịp:} các khối quản lý xung nhịp (MMCM/PLL) và bộ đệm toàn cục BUFG phân phối xung nhịp tới mọi Flip-Flop với độ lệch pha nhỏ; đề tài dùng trực tiếp xung $100\text{ MHz}$ của bo mạch qua một BUFG.
+\end{itemize}
+
+Khi tổng hợp, công cụ ánh xạ mô tả Verilog lên các LUT, Flip-Flop và IOB này. Vì vậy thiết kế càng ít logic tổ hợp phức tạp (chẳng hạn phép chia) thì càng tiết kiệm LUT; đây là lý do hệ thống dùng thuật toán Double Dabble ở mục 2.5 thay cho phép chia và lấy dư.
+
+\section{Bo mạch Digilent Arty A7-35T}
+
+Arty A7-35T là bo mạch phát triển của hãng Digilent dựa trên chip Artix-7 XC7A35TICSG324-1L. Ngoài FPGA, bo mạch có bộ dao động $100\text{ MHz}$, bộ nhớ DDR3L $256\text{ MB}$, Flash Quad-SPI $16\text{ MB}$, cổng Ethernet 10/100, bốn cổng Pmod (JA đến JD), đầu nối kiểu Arduino/chipKIT, bốn công tắc, bốn nút nhấn và các đèn LED. Cổng Micro-USB đảm nhiệm đồng thời cấp nguồn, nạp cấu hình qua JTAG và cầu nối USB-UART qua vi mạch FTDI FT2232HQ (Hình~\ref{fig:arty_a7}).
+
+\insertimg{hinh2_2_arty_a7.png}{0.66}{Bố trí các thành phần và cổng ngoại vi trên bo mạch Digilent Arty A7-35T}{fig:arty_a7}
+
+Tài nguyên của chip XC7A35T được tóm tắt trong Bảng~\ref{tab:tai_nguyen_xc7a35t}; các ngoại vi của bo mạch được dùng trong đề tài và chân FPGA tương ứng nằm ở Bảng~\ref{tab:ngoai_vi_arty}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Tài nguyên phần cứng của chip FPGA XC7A35TICSG324-1L}
+  \label{tab:tai_nguyen_xc7a35t}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{|L{4.8cm}|C{3.4cm}|L{6.8cm}|}
+    \hline
+    \textbf{Loại tài nguyên} & \textbf{Số lượng khả dụng} & \textbf{Vai trò chính} \\
+    \hline
+    Slice LUTs & 20 800 & Thực hiện hàm logic tổ hợp 6 đầu vào \\
+    \hline
+    Slice Registers (Flip-Flop) & 41 600 & Lưu trữ trạng thái mạch tuần tự, bộ đếm \\
+    \hline
+    Block RAM Tile / DSP48E1 & 50 / 90 & Bộ nhớ nội 1 800 Kbits và khối nhân cộng tốc độ cao \\
+    \hline
+    Bonded IOB / BUFGCTRL & 210 / 32 & Chân vào/ra ngoại vi và bộ đệm xung toàn cục \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Các ngoại vi của bo mạch được sử dụng trong đề tài}
+  \label{tab:ngoai_vi_arty}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{|L{3.5cm}|L{3.2cm}|L{3.6cm}|L{4.7cm}|}
+    \hline
+    \textbf{Ngoại vi} & \textbf{Chân FPGA} & \textbf{Tín hiệu} & \textbf{Vai trò} \\
+    \hline
+    Dao động 100 MHz & E3 & \texttt{clk} & Xung nhịp hệ thống \\
+    \hline
+    Nút nhấn BTN0 & D9 & \texttt{btn0} & Đặt lại (reset) toàn hệ thống \\
+    \hline
+    Công tắc SW0--SW3 & A8, C11, C10, A10 & \texttt{sw[3:0]} & Đặt ngưỡng cảnh báo $20 + \text{SW}$ \\
+    \hline
+    LED LD4--LD7 & H5, J5, T9, T10 & \texttt{led[3:0]} & Đọc tốt, đọc lỗi, cảnh báo, đang chạy \\
+    \hline
+    UART qua FTDI & D10 (TX), A9 (RX) & \texttt{uart\_tx\_pin}, \texttt{uart\_rx\_pin} & Giao tiếp với máy tính qua cổng COM ảo \\
+    \hline
+    Pmod JA, chân JA1 & G13 & \texttt{dht\_data} & Đường dữ liệu một dây của DHT11 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Các chân vào/ra dùng chuẩn LVCMOS33, tức mức logic $3{,}3\text{ V}$. Vì vậy DHT11 được cấp nguồn $3{,}3\text{ V}$ từ chân VCC của cổng Pmod để mức tín hiệu trên đường DATA không vượt quá mức cho phép của FPGA.
+
+\section{Cảm biến DHT11 và giao thức truyền tin một dây}
+
+DHT11 là cảm biến số đo nhiệt độ và độ ẩm tương đối, tích hợp bộ chuyển đổi và giao tiếp một dây. Các thông số chính nằm ở Bảng~\ref{tab:thongso_dht11}. Module 3 chân (Hình~\ref{fig:dht11_module}) đã có sẵn điện trở kéo lên nên chân DATA nối trực tiếp vào FPGA.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Thông số chính của cảm biến DHT11}
+  \label{tab:thongso_dht11}
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{|L{4.5cm}|L{10.5cm}|}
+    \hline
+    \textbf{Thông số} & \textbf{Giá trị} \\
+    \hline
+    Điện áp cấp & $3\text{--}5{,}5\text{ V}$ (đề tài dùng $3{,}3\text{ V}$) \\
+    \hline
+    Nhiệt độ & $0\text{--}50\ ^\circ\text{C}$; sai số $\pm 2\ ^\circ\text{C}$; độ phân giải $1\ ^\circ\text{C}$ \\
+    \hline
+    Độ ẩm tương đối & $20\text{--}90\%$ RH; sai số $\pm 5\%$ RH; độ phân giải $1\%$ RH \\
+    \hline
+    Giao tiếp & Một dây, 40 bit cho mỗi lần đọc \\
+    \hline
+    Chu kỳ lấy mẫu & Tối thiểu $1\text{ s}$ giữa hai lần đọc (thiết kế dùng $2\text{ s}, 4\text{ s}$ hoặc $10\text{ s}$) \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\insertimg{hinh2_3_dht11.jpg}{0.36}{Module cảm biến nhiệt độ -- độ ẩm DHT11 dạng 3 chân}{fig:dht11_module}
+
+Mỗi lần giao tiếp thành công, DHT11 gửi về 40 bit (5 byte), bit trọng số cao trước: Byte 4 là phần nguyên độ ẩm, Byte 3 là phần thập phân độ ẩm, Byte 2 là phần nguyên nhiệt độ, Byte 1 là phần thập phân nhiệt độ (hai phần thập phân của DHT11 luôn bằng 0) và Byte 0 là byte kiểm tra. Dữ liệu hợp lệ khi byte kiểm tra bằng tổng bốn byte đầu:
+\begin{equation}
+\mathrm{Byte\ 0} = (\mathrm{Byte\ 4} + \mathrm{Byte\ 3} + \mathrm{Byte\ 2} + \mathrm{Byte\ 1}) \bmod 256
+\end{equation}
+
+Đường DATA hoạt động theo cơ chế hai chiều cực thu hở (open-drain): FPGA chỉ kéo đường xuống mức 0 (khi \texttt{oe = 1}) hoặc thả nổi ở trạng thái trở kháng cao để điện trở kéo lên giữ mức 1. Cách này tránh xung đột điện khi cả FPGA và cảm biến cùng điều khiển một dây, và trong Verilog được viết là \texttt{assign dht\_data = oe ? 1'b0 : 1'bz}. Một lần đọc gồm ba pha (Hình~\ref{fig:dht11_timing}):
+\begin{itemize}[leftmargin=1.1cm]
+  \item \textbf{Pha khởi động:} FPGA kéo đường DATA xuống thấp tối thiểu $18\text{ ms}$ (thiết kế chọn $20\text{ ms}$), rồi thả nổi để bus lên mức cao trong $20\text{--}40\ \mu\text{s}$.
+  \item \textbf{Pha phản hồi:} DHT11 kéo bus xuống thấp khoảng $80\ \mu\text{s}$, sau đó kéo lên cao khoảng $80\ \mu\text{s}$ để báo sẵn sàng truyền dữ liệu.
+  \item \textbf{Pha truyền 40 bit:} mỗi bit mở đầu bằng $50\ \mu\text{s}$ mức thấp, tiếp theo là xung mức cao dài $26\text{--}28\ \mu\text{s}$ (bit 0) hoặc $70\ \mu\text{s}$ (bit 1). Ngưỡng phân biệt đặt tại $40\ \mu\text{s}$: nếu độ rộng mức cao $> 40\ \mu\text{s}$ thì giải mã là bit 1, ngược lại là bit 0.
+\end{itemize}
+
+\insertimg{hinh2_4_dht11_timing.png}{0.98}{Giản đồ thời gian giao thức truyền tin một dây của cảm biến DHT11}{fig:dht11_timing}
+
+Do cảm biến cần thời gian để cập nhật giá trị đo nên giữa hai lần đọc phải cách nhau tối thiểu $1\text{ s}$; thiết kế chọn chu kỳ $2\text{ s}, 4\text{ s}$ hoặc $10\text{ s}$. Về độ ẩm, dải danh định của DHT11 là $20\text{--}90\%$ RH. Khi thổi hơi ẩm trực tiếp vào cảm biến, giá trị đọc có thể vượt $90\%$ (đã quan sát tới $94\%$ ở Chương 5); giá trị này nằm ngoài dải đảm bảo sai số nên chỉ dùng để quan sát xu hướng.
+
+\section{Chuẩn truyền thông nối tiếp bất đồng bộ UART 8N1}
+
+UART (Universal Asynchronous Receiver-Transmitter) là chuẩn truyền thông nối tiếp bất đồng bộ song công sử dụng hai đường dây TX và RX độc lập. Cấu hình 115200 8N1 truyền mỗi byte gồm 10 bit theo thứ tự: 1 bit Start (mức 0), 8 bit dữ liệu (từ LSB D0 đến MSB D7), không bit Parity và 1 bit Stop (mức 1), như minh họa trên Hình~\ref{fig:uart_frame}.
+
+\insertimg{hinh2_5_uart_frame.png}{0.96}{Cấu trúc khung truyền dữ liệu của giao thức UART}{fig:uart_frame}
+
+Với xung nhịp hệ thống $100\text{ MHz}$ và tốc độ baud mục tiêu $115\,200\text{ bps}$, số chu kỳ xung nhịp cho một bit là:
+\begin{equation}
+\mathrm{CLKS} = \lfloor 100\,000\,000 / 115\,200 \rfloor = 868\ \text{chu kỳ xung nhịp}\ (\approx 8{,}68\ \mu\text{s/bit})
+\end{equation}
+
+Tốc độ baud thực tế đạt $100\,000\,000 / 868 \approx 115\,207{,}37\text{ bps}$, sai số chỉ $0{,}0064\%$ (rất nhỏ so với giới hạn $\pm 2\%$ của UART). Ở phía thu (\texttt{uart\_rx}), sau khi phát hiện cạnh xuống của bit Start, mạch đếm nửa chu kỳ $\mathrm{HALF} = 434$ để kiểm tra lại giữa bit Start nhằm lọc nhiễu gai, rồi lấy mẫu 8 bit dữ liệu và bit Stop tại chính giữa mỗi bit.
+
+Mỗi byte gồm 10 bit nên chiếm khoảng $86{,}8\ \mu\text{s}$; khung 17 ký tự của hệ thống chiếm khoảng $1{,}48\text{ ms}$, rất nhỏ so với chu kỳ lấy mẫu tối thiểu $2\text{ s}$ nên đường truyền không bao giờ quá tải. Cầu nối FTDI trên bo mạch chuyển các byte này thành cổng COM ảo trên máy tính.
+
+Vì chân RX từ máy tính và chân DATA từ cảm biến không đồng bộ với xung nhịp $100\text{ MHz}$ của FPGA, các tín hiệu này được đưa qua chuỗi hai Flip-Flop trước khi vào máy trạng thái (xem mục 2.6).
+
+\section{Thuật toán Double Dabble chuyển đổi nhị phân sang BCD}
+
+Để chuyển đổi số nhị phân 16-bit (giá trị lớn nhất 65 535, tương ứng 5 chữ số thập phân hay 20 bit BCD) thành các ký tự ASCII mà không cần dùng phép chia cho 10 tốn tài nguyên trên FPGA, hệ thống áp dụng thuật toán Double Dabble (Dịch và Cộng 3). Lưu đồ thuật toán thực hiện cho đầu vào 16-bit được mô tả ở Hình~\ref{fig:fc_double_dabble}.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[node distance=0.75cm]
+    \node[fcstart] (st) {Bắt đầu};
+    \node[fcproc, below=0.6cm of st] (init) {Nạp \texttt{sh <= bin}; xóa \texttt{r <= 0}, \texttt{cnt <= 0}};
+    \node[fcproc, below=0.6cm of init] (adj) {Với mỗi nhóm 4-bit BCD trong \texttt{r}:\\nếu giá trị $\ge 5$ thì cộng thêm 3};
+    \node[fcproc, below=0.6cm of adj] (shf) {Dịch trái thanh ghi \texttt{\{r, sh\}} đi 1 bit; \texttt{cnt <= cnt + 1}};
+    \node[fcdec, below=0.65cm of shf] (chk) {\texttt{cnt == 15}?};
+    \node[fcproc, below=0.65cm of chk] (done) {Xuất \texttt{bcd = r}, kích \texttt{done = 1}};
+    \node[fcstart, below=0.6cm of done] (ed) {Kết thúc};
+
+    \draw[fcarr] (st) -- (init);
+    \draw[fcarr] (init) -- (adj);
+    \draw[fcarr] (adj) -- (shf);
+    \draw[fcarr] (shf) -- (chk);
+    \draw[fcarr] (chk) -- node[right, font=\small] {Đúng} (done);
+    \draw[fcarr] (done) -- (ed);
+    \draw[fcarr] (chk.west) -- ($(chk.west -| shf.west)+(-0.85cm,0)$) node[above, pos=0.35, font=\small] {Sai} |- (adj.west);
+  \end{tikzpicture}
+  \caption{Lưu đồ thuật toán Double Dabble chuyển đổi số nhị phân 16-bit sang BCD}
+  \label{fig:fc_double_dabble}
+\end{figure}
+
+Nguyên lý thuật toán: ghép thanh ghi 20 bit BCD và 16 bit đầu vào nhị phân thành thanh ghi 36 bit và dịch trái liên tiếp 16 lần. Trước mỗi lần dịch trái, mọi nhóm 4-bit BCD có giá trị $\ge 5$ đều được cộng thêm 3 để khi dịch trái (nhân đôi) sẽ tạo đúng lượng hiệu chỉnh $+6$, sinh nhớ sang chữ số thập phân kế tiếp. Quá trình hoàn tất sau đúng 16 chu kỳ xung nhịp ($160\text{ ns}$ ở $100\text{ MHz}$).
+
+Ví dụ minh họa với số 8 bit 125 (\texttt{0111 1101}) được đổi sang ba chữ số BCD trong Bảng~\ref{tab:double_dabble}; ở mỗi bước, chữ số BCD nào từ 5 trở lên được cộng 3 rồi cả thanh ghi dịch trái một bit, bit cao nhất của số nhị phân đi vào bit thấp nhất của BCD. Hệ thống thực tế dùng cùng nguyên lý với 16 bit và 5 chữ số.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Các bước Double Dabble đổi số 125 (8 bit) sang BCD}
+  \label{tab:double_dabble}
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabular}{|C{2.0cm}|L{4.2cm}|L{4.8cm}|C{3.8cm}|}
+    \hline
+    \textbf{Bước} & \textbf{Cộng 3 trước khi dịch} & \textbf{BCD (trăm -- chục -- đơn vị)} & \textbf{Nhị phân còn lại} \\
+    \hline
+    Khởi tạo & -- & \texttt{0000 0000 0000} & \texttt{0111 1101} \\
+    \hline
+    1 & Không & \texttt{0000 0000 0000} & \texttt{1111 1010} \\
+    \hline
+    2 & Không & \texttt{0000 0000 0001} & \texttt{1111 0100} \\
+    \hline
+    3 & Không & \texttt{0000 0000 0011} & \texttt{1110 1000} \\
+    \hline
+    4 & Không & \texttt{0000 0000 0111} & \texttt{1101 0000} \\
+    \hline
+    5 & Có: đơn vị $7 \rightarrow 10$ & \texttt{0000 0001 0101} & \texttt{1010 0000} \\
+    \hline
+    6 & Có: đơn vị $5 \rightarrow 8$ & \texttt{0000 0011 0001} & \texttt{0100 0000} \\
+    \hline
+    7 & Không & \texttt{0000 0110 0010} & \texttt{1000 0000} \\
+    \hline
+    8 & Có: chục $6 \rightarrow 9$ & \texttt{0001 0010 0101 (= 125)} & \texttt{0000 0000} \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Máy trạng thái hữu hạn và các kỹ thuật định thời trong thiết kế đồng bộ}
+
+Máy trạng thái hữu hạn (FSM) gồm một thanh ghi lưu trạng thái hiện tại, logic xác định trạng thái kế tiếp theo điều kiện đầu vào và logic tạo tín hiệu đầu ra. Hệ thống có bốn FSM: \texttt{dht11\_reader} (8 trạng thái), \texttt{frame\_tx} (6 trạng thái), \texttt{uart\_tx} và \texttt{uart\_rx} (mỗi module 4 trạng thái), tất cả chạy trên cùng một xung nhịp $100\text{ MHz}$.
+
+Một số kỹ thuật định thời được dùng trong thiết kế:
+\begin{itemize}[leftmargin=1.1cm]
+  \item \textbf{Xung tick $1\ \mu\text{s}$:} bộ đếm đếm từ 0 đến 99 ở $100\text{ MHz}$ tạo xung mỗi $1\ \mu\text{s}$; mọi khoảng thời gian của DHT11 ($18\text{ ms}$, $80\ \mu\text{s}$, $26\text{--}70\ \mu\text{s}$) được đo bằng cách đếm số xung tick, độ phân giải $1\ \mu\text{s}$ nhỏ hơn nhiều so với ngưỡng phân biệt bit $40\ \mu\text{s}$.
+  \item \textbf{Đồng bộ hai Flip-Flop:} tín hiệu bất đồng bộ (DATA, RX) đi qua hai Flip-Flop liên tiếp để giảm xác suất trạng thái bất định (metastability) trước khi dùng trong logic.
+  \item \textbf{Bộ canh thời gian (timeout):} mỗi trạng thái chờ phản hồi của cảm biến có giới hạn thời gian ($200$, $100$ hoặc $150\ \mu\text{s}$); quá giới hạn thì báo mã lỗi và quay về trạng thái rảnh, tránh treo mạch khi cảm biến không phản hồi.
+  \item \textbf{Kiểm tra định thời tĩnh:} sau định tuyến, Vivado tính độ dư thời gian (slack) cho từng đường dữ liệu. Slack thiết lập dương nghĩa là dữ liệu tới kịp trước sườn xung nhịp kế tiếp; slack xấu nhất (WNS) cho phép ước lượng tần số tối đa:
+\end{itemize}
+\begin{equation}
+f_{\max} \approx \frac{1}{T_{\mathrm{clk}} - \mathrm{WNS}}
+\end{equation}
+với $T_{\mathrm{clk}} = 10\text{ ns}$ là chu kỳ xung nhịp yêu cầu. Kết quả cụ thể của thiết kế được trình bày ở mục 5.4.

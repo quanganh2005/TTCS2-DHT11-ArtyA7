@@ -1,0 +1,84 @@
+% ============================================================================
+% chuong1.tex - Chuong 1: Gioi thieu de tai, muc tieu va pham vi
+% ============================================================================
+
+\chapter{GIỚI THIỆU ĐỀ TÀI, MỤC TIÊU VÀ PHẠM VI}
+
+\section{Đặt vấn đề}
+
+Giám sát nhiệt độ và độ ẩm là nhu cầu quen thuộc trong nhà kho, phòng thí nghiệm, nhà kính hay các hệ thống tự động hóa. Một hệ thống giám sát hoàn chỉnh thường gồm ba khâu: cảm biến thu thập số liệu, khối xử lý đọc và đóng gói dữ liệu, và máy tính hiển thị, lưu trữ để theo dõi diễn biến theo thời gian. Khối xử lý thường là vi điều khiển chạy chương trình tuần tự; tuy nhiên với những giao thức đòi hỏi đo và tạo xung ở mức micro giây, hoặc khi nhiều tác vụ cần chạy song song, vi mạch khả trình FPGA là lựa chọn phù hợp vì mỗi khối chức năng được hiện thực thành mạch phần cứng riêng, hoạt động đồng thời theo xung nhịp và có thời gian đáp ứng xác định đến từng chu kỳ ($10\text{ ns}$ ở tần số $100\text{ MHz}$).
+
+Cảm biến DHT11 là linh kiện đo nhiệt độ -- độ ẩm giá rẻ, giao tiếp một dây theo giao thức riêng, trong đó giá trị mỗi bit được mã hóa bằng độ rộng xung ($26\text{--}28\ \mu\text{s}$ cho bit 0 và khoảng $70\ \mu\text{s}$ cho bit 1). Việc phân biệt hai độ rộng xung này cần bộ đo thời gian có độ phân giải cỡ micro giây, rất phù hợp để thực hiện bằng bộ đếm trên FPGA. Ở phía truyền dữ liệu, UART là chuẩn nối tiếp đơn giản, và bo mạch Arty A7-35T đã tích hợp sẵn cầu nối USB-UART nên máy tính nhận dữ liệu qua cổng COM ảo mà không cần mạch ngoài.
+
+Trong học phần Thực tập cơ sở 2, đề tài ``UART đọc DHT11, stream lên PC vẽ đồ thị'' được hiện thực trên bo mạch Digilent Arty A7-35T (chip Xilinx Artix-7 XC7A35TICSG324-1L) bằng Verilog HDL trên Xilinx Vivado 2022.2. FPGA đọc DHT11 theo chu kỳ, kiểm tra tổng kiểm, đóng gói kết quả thành khung ASCII 17 ký tự và truyền qua UART lên máy tính. Chương trình Python trên máy tính nhận khung, vẽ đồ thị nhiệt độ -- độ ẩm theo thời gian thực, lưu tệp CSV và gửi lệnh điều khiển ngược xuống FPGA (tạm dừng/chạy, đặt lại số thứ tự, đổi chu kỳ lấy mẫu).
+
+\section{Mục tiêu đề tài}
+
+Đề tài hướng tới bốn mục tiêu cụ thể sau:
+\begin{enumerate}[leftmargin=1.1cm]
+  \item \textbf{Thiết kế khối giao tiếp DHT11 bằng Verilog HDL:} xây dựng máy trạng thái hữu hạn (FSM) điều khiển đường dây cực thu hở (open-drain), tạo xung khởi động $20\text{ ms}$, thu đủ 40 bit dữ liệu, kiểm tra tổng kiểm 8-bit và phát hiện lỗi timeout hoặc sai checksum.
+  \item \textbf{Xây dựng chuỗi xử lý khung và truyền thông UART hai chiều:} thiết kế khối phát \texttt{uart\_tx}, khối thu \texttt{uart\_rx} chuẩn 115200 8N1 từ xung nhịp $100\text{ MHz}$, bộ đổi nhị phân sang BCD theo thuật toán Double Dabble và khối đóng gói khung 17 ký tự ASCII.
+  \item \textbf{Hoàn thiện điều khiển trung tâm và kiểm thử mô phỏng:} quản lý chu kỳ lấy mẫu ($2\text{ s}, 4\text{ s}, 10\text{ s}$), đánh số thứ tự mẫu, giữ giá trị cũ khi lỗi, so ngưỡng cảnh báo trên công tắc \texttt{SW[3:0]}, hiển thị 4 LED trạng thái và kiểm chứng qua testbench trên Vivado Simulator.
+  \item \textbf{Triển khai trên phần cứng thực tế và giám sát trên PC:} tổng hợp, định tuyến, kiểm tra định thời, nạp mạch lên Arty A7-35T; kết nối chương trình Python qua cổng COM ảo để vẽ đồ thị, gửi lệnh điều khiển, lưu tệp CSV và xuất ảnh.
+\end{enumerate}
+
+\section{Phạm vi, yêu cầu và thông số thiết kế hệ thống}
+
+Đề tài giới hạn ở việc đọc phần nguyên nhiệt độ và độ ẩm từ cảm biến DHT11 và truyền có dây qua cầu USB-UART có sẵn trên bo mạch tới máy tính giám sát; đề tài thuộc danh mục đề tài của học phần. Các yêu cầu chức năng chính gồm:
+\begin{itemize}[leftmargin=1.1cm]
+  \item Đọc DHT11 theo chu kỳ chọn được ($2\text{ s}, 4\text{ s}$ hoặc $10\text{ s}$), kiểm tra tổng kiểm và phân biệt ba trạng thái: đọc tốt, quá thời gian (TIMEOUT) và sai tổng kiểm (CHECKSUM); khi lỗi vẫn giữ giá trị hợp lệ gần nhất.
+  \item Truyền khung ASCII cố định 17 ký tự gồm số thứ tự mẫu, nhiệt độ, độ ẩm và mã trạng thái qua UART 115200 8N1.
+  \item Nhận năm lệnh điều khiển từ máy tính (\texttt{S}, \texttt{R}, \texttt{1}, \texttt{2}, \texttt{3}) qua cùng cổng UART.
+  \item Cảnh báo nhiệt độ vượt ngưỡng ($20 + \text{SW[3:0]}\ ^\circ\text{C}$) và hiển thị trạng thái trên bốn đèn LED của bo mạch.
+  \item Chương trình Python hiển thị chỉ số, đồ thị thời gian thực, thống kê và nhật ký; lưu tệp CSV; xuất ảnh đồ thị.
+\end{itemize}
+
+Các thông số kỹ thuật của thiết kế được tổng hợp trong Bảng~\ref{tab:thongso_hethong}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Bảng tổng hợp thông số thiết kế của hệ thống}
+  \label{tab:thongso_hethong}
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{|L{4.5cm}|L{10.6cm}|}
+    \hline
+    \textbf{Hạng mục} & \textbf{Thông số kỹ thuật thiết kế} \\
+    \hline
+    Bo mạch và chip FPGA & Digilent Arty A7-35T, chip Xilinx Artix-7 XC7A35TICSG324-1L \\
+    \hline
+    Công cụ và xung nhịp & Xilinx Vivado 2022.2 (Verilog HDL); xung nhịp gốc 100 MHz (chân E3) \\
+    \hline
+    Cảm biến và chân nối & Module DHT11 (3 chân); DATA nối Pmod JA1 (chân G13, PULLUP true) \\
+    \hline
+    Giao tiếp UART PC & 115200 bps, khung 8N1 qua FTDI USB-UART (TX: D10, RX: A9) \\
+    \hline
+    Khung truyền (17 ký tự) & \texttt{SSSSS,TTT,HHH,E\textbackslash r\textbackslash n} (thứ tự 5 số, nhiệt độ 3 số, độ ẩm 3 số, trạng thái 1 số) \\
+    \hline
+    Mã trạng thái E & 0: đọc tốt (OK); 1: quá thời gian (TIMEOUT); 2: sai checksum \\
+    \hline
+    Lệnh điều khiển từ PC & \texttt{S/s}: dừng hoặc chạy; \texttt{R/r}: đặt lại \texttt{seq = 0}; \texttt{1/2/3}: chu kỳ 2 s / 4 s / 10 s \\
+    \hline
+    Ngưỡng cảnh báo \& LED & Ngưỡng = $20 + \text{SW[3:0]}$ ($^\circ$C); LD4: tốt, LD5: lỗi, LD6: cảnh báo, LD7: đang chạy \\
+    \hline
+    Nút Reset \& Phần mềm & BTN0 (chân D9); chương trình Python \texttt{dashboard.py} (cổng COM7, lưu CSV) \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Phương pháp thực hiện và công cụ sử dụng}
+
+Đề tài được thực hiện theo quy trình thiết kế FPGA gồm sáu bước (Hình~\ref{fig:quy_trinh}): đặc tả yêu cầu, thiết kế RTL, mô phỏng hành vi, tổng hợp và triển khai, sinh bitstream để nạp lên bo mạch, và kiểm thử thực tế; khi mô phỏng hoặc kiểm thử phát hiện lỗi thì quay lại sửa mã RTL. Mỗi module được kiểm chứng riêng bằng testbench trước khi tích hợp vào hệ thống hoàn chỉnh.
+
+\insertimg{hinh1_1_quy_trinh.png}{0.98}{Quy trình thiết kế và kiểm chứng hệ thống trên FPGA}{fig:quy_trinh}
+
+Các công cụ sử dụng gồm:
+\begin{itemize}[leftmargin=1.1cm]
+  \item Xilinx Vivado 2022.2: soạn mã Verilog, mô phỏng bằng Vivado Simulator (\texttt{xsim}), tổng hợp, định tuyến, sinh bitstream, nạp mạch qua Hardware Manager và xem các báo cáo tài nguyên, định thời.
+  \item PuTTY: mở cổng COM ảo của Arty để quan sát chuỗi ASCII thô và gõ lệnh thử, dùng để tách lỗi phần cứng khỏi lỗi phần mềm trên máy tính.
+  \item Python 3 với thư viện pySerial (đọc/ghi cổng COM) và Matplotlib (giao diện đồ thị) cho chương trình giám sát \texttt{dashboard.py}.
+\end{itemize}
+
+\section{Bố cục báo cáo}
+
+Báo cáo gồm sáu chương. Chương 1 giới thiệu đề tài. Chương 2 trình bày cơ sở lý thuyết về FPGA, bo mạch Arty A7-35T, cảm biến DHT11, chuẩn UART, thuật toán Double Dabble và các kỹ thuật thiết kế đồng bộ được sử dụng. Chương 3 mô tả thiết kế hệ thống, từng module Verilog và chương trình giám sát trên máy tính. Chương 4 trình bày kết quả mô phỏng. Chương 5 trình bày triển khai trên bo mạch và đánh giá kết quả. Chương 6 nêu kết luận, hạn chế và hướng phát triển.

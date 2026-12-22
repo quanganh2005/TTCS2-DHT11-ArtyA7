@@ -1,0 +1,39 @@
+% ============================================================================
+% main.tex - Tep goc tong hop bao cao TTCS 2: UART doc DHT11, stream len PC
+% Khuyen nghi bien dich bang XeLaTeX tren Overleaf (hoac pdfLaTeX 2 lan)
+% ============================================================================
+\documentclass[12pt, a4paper, oneside]{report}
+
+\input{preamble}
+
+\begin{document}
+
+% Bao dam ten muc Tieng Viet luon co hieu luc
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listtablename}{Danh sách bảng biểu}
+\renewcommand{\listfigurename}{Danh sách hình vẽ}
+\renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\chaptername}{CHƯƠNG}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\lstlistingname}{Đoạn mã}
+
+% --- PHAN DAU ---
+\input{frontmatter}
+
+% --- NOI DUNG CHINH: Danh so trang 1, 2, 3... ---
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{chuong1}
+\input{chuong2}
+\input{chuong3}
+\input{chuong4}
+\input{chuong5}
+\input{chuong6}
+
+% --- PHAN CUOI: Tai lieu tham khao & Phu luc A ---
+\input{phuluc}
+
+\end{document}
