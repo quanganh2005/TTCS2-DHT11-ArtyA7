@@ -3,6 +3,7 @@
 **Học phần:** Thực tập cơ sở 2 — Học viện Kỹ thuật Mật mã (Khoa Điện tử Vi mạch)  
 **Sinh viên thực hiện:** Phạm Quang Anh — **MSSV:** DT070202 — **Lớp:** L02  
 **Giảng viên hướng dẫn:** ThS. Nguyễn Thanh Ngọc  
+**Video Demo (Google Drive):** https://drive.google.com/drive/folders/1PPQIDz5ghnr9YVd7av-HO8CmS5oTAc1M?usp=sharing  
 
 ---
 

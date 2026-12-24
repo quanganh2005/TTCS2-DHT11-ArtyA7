@@ -30,3 +30,6 @@ data_*.csv
 *.out
 *.toc
 *.zip
+
+# Raw video files (hosted on Google Drive)
+*.mp4
